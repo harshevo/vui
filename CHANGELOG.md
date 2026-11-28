@@ -80,6 +80,14 @@ the API.
 - Licence: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE` and `license` in every crate).
   `vui-fonts` is `(MIT OR Apache-2.0) AND OFL-1.1` for its bundled fonts.
 
+### Fixed
+
+- Closing a window opened with `quit_on_close(false)` closes only it. On macOS the window is then
+  freed with its app, renderer, surface, Metal layer and menus, so opening and closing such
+  windows no longer keeps each one's memory until the app quits; on Windows and Linux its app now
+  hears `App::closing` too. `open_window`'s docs say a window opened beside the main one wants
+  `quit_on_close(false)`. The `closing` test opens and closes real windows to check it.
+
 ## [0.1.0] - 2026-10-26
 
 ### Added

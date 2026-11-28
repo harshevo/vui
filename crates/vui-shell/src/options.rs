@@ -9,7 +9,9 @@ pub struct WindowOptions {
     /// Content size in points.
     pub size: Size,
     pub min_size: Size,
-    /// Quit when the window closes. Off for apps that live on in the menu bar.
+    /// Quit when the window closes: an app's main window. Off for a window opened beside it (a
+    /// panel torn off into one), which then closes alone and tells its app (`App::closing`), and
+    /// for apps that live on in the menu bar.
     pub quit_on_close: bool,
 }
 

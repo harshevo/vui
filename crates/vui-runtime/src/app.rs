@@ -75,6 +75,8 @@ pub trait App: 'static {
 
     /// The window is closing: the person closed it. A window that doesn't quit the app (a panel
     /// torn off into one, say) answers with a message to put things back; the default ignores it.
+    /// The message runs now. The window may let go of the app after it, so whatever must outlive
+    /// the window is sent on to another window's app from that update.
     fn closing(&self) -> Option<Self::Msg> {
         None
     }

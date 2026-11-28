@@ -179,10 +179,11 @@ impl Slot {
             WindowEvent::CloseRequested => {
                 if self.quit_on_close {
                     *exit = true;
-                } else {
-                    self.window.set_visible(false);
+                    return;
                 }
-                return;
+                // Only this window goes, and its app hears it, as on macOS.
+                self.window.set_visible(false);
+                self.host.closing()
             }
             WindowEvent::Occluded(covered) => {
                 self.hidden = covered;

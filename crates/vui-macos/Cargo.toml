@@ -46,5 +46,10 @@ objc2-user-notifications = { version = "0.3.2", default-features = false, featur
     "UNUserNotificationCenter",
 ] }
 
+# Opens real windows, so it runs its own main on the main thread.
+[[test]]
+name = "closing"
+harness = false
+
 [lints]
 workspace = true

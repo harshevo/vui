@@ -71,6 +71,10 @@ thread_local! {
 
 /// Opens another window while the app runs: from an app's `update`, say, to show a panel torn off
 /// the main window. Fails before [`Application::run`].
+///
+/// Such a window usually sets [`WindowOptions::quit_on_close`] to false, or closing it quits the
+/// app. With it off, closing the window closes only it: its app hears [`App::closing`], and then
+/// the window is freed, with the app and everything it drew with.
 pub fn open_window<A: App>(options: WindowOptions, app: A) -> Result<Proxy<A::Msg>, Error> {
     RUNNING.with(|running| match running.try_borrow_mut() {
         Ok(mut slot) => match slot.as_mut() {
@@ -90,6 +94,25 @@ pub(crate) fn wake(id: usize) {
     });
 }
 
+/// Lets go of the window `view` is in once AppKit has finished closing it; the view has let go of
+/// everything else already ([`VuiView::release`]).
+fn forget(view: &VuiView) {
+    let view = std::ptr::from_ref(view) as usize;
+    DispatchQueue::main().exec_async(move || {
+        RUNNING.with(|running| {
+            let Ok(mut slot) = running.try_borrow_mut() else { return };
+            let Some(application) = slot.as_mut() else { return };
+            application.windows.retain(|(window, v, _)| {
+                let closed = Retained::as_ptr(v) as usize == view;
+                if closed {
+                    window.setDelegate(None);
+                }
+                !closed
+            });
+        });
+    });
+}
+
 type MakePass = Box<dyn Fn(&wgpu::Device, wgpu::TextureFormat) -> Box<dyn CustomPass>>;
 
 /// The running app: its windows and overlays, which share one GPU device and one set of fonts and
@@ -103,7 +126,7 @@ pub struct Application {
     /// Frames are drawn on the CPU: asked for with `VUI_RENDERER=cpu`, or because the GPU failed.
     cpu: bool,
     passes: Vec<(&'static str, MakePass)>,
-    /// Kept alive for as long as the app runs.
+    /// Kept alive for as long as the app runs, or until one that doesn't quit it closes ([`forget`]).
     windows: Vec<(Retained<NSWindow>, Retained<VuiView>, Retained<WindowDelegate>)>,
     snapshot: Option<PathBuf>,
     snapshot_quit: bool,
@@ -326,8 +349,8 @@ impl Application {
             raw_display_handle: Some(RawDisplayHandle::AppKit(AppKitDisplayHandle::new())),
             raw_window_handle: RawWindowHandle::AppKit(handle),
         };
-        // SAFETY: the view outlives the surface: the app keeps every view until it exits, and the
-        // surface is dropped with the host, which the view owns.
+        // SAFETY: the view outlives the surface: the surface is dropped with the host, which the view
+        // owns, and a window that closes drops its host before the app lets go of the view.
         let surface = unsafe { instance.create_surface_unsafe(target) }.map_err(|e| Error::Surface(e.to_string()))?;
         if self.gpu.is_none() {
             let instance = self.instance.take().expect("no device yet");

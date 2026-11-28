@@ -88,6 +88,20 @@ impl VuiView {
         }
     }
 
+    /// Takes this view's menus out of the menu bar, leaving another window's: its window closed, and
+    /// a menu item does not keep the view it reports to.
+    pub(super) fn drop_menus(&self) {
+        let Some(bar) = NSApplication::sharedApplication(self.mtm()).mainMenu() else { return };
+        let me = (self as *const VuiView).cast::<AnyObject>();
+        for i in (0..bar.numberOfItems()).rev() {
+            let Some(holder) = bar.itemAtIndex(i).filter(|item| item.tag() == APP_MENU) else { continue };
+            let ours = holder.submenu().is_some_and(|menu| menu.itemArray().iter().any(|item| item.target().is_some_and(|t| std::ptr::eq(Retained::as_ptr(&t), me))));
+            if ours {
+                bar.removeItemAtIndex(i);
+            }
+        }
+    }
+
     /// Shows, changes or removes the app's item in the menu bar.
     pub(super) fn set_status_item(&self, spec: Option<&MenuSpec>) {
         let mtm = self.mtm();

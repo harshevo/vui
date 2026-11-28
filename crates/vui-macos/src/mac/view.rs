@@ -361,4 +361,35 @@ impl VuiView {
         view.addTrackingArea(&area);
         view
     }
+
+    /// A window closed without quitting the app: the view lets go of its app, renderer and surface,
+    /// its frames and wake-ups, its native views, its menus and its menu-bar item, so nothing is left
+    /// pointing at it without holding it. What reaches it until the app lets go of the window
+    /// ([`forget`]) finds no app and does nothing, and its `Proxy` reports the window gone.
+    pub(super) fn release(&self) {
+        if let Some(link) = self.ivars().link.take() {
+            link.invalidate();
+        }
+        if let Some(timer) = self.ivars().timer.take() {
+            timer.invalidate();
+        }
+        self.set_embeds(&[]);
+        self.set_status_item(None);
+        self.drop_menus();
+        // The surface goes with the host, while the view it draws into is still here.
+        let host = self.ivars().host.try_borrow_mut().ok().and_then(|mut slot| slot.take());
+        drop(host);
+        // What frames were shown on keeps the last of them: wgpu's Metal layer, added under the
+        // view's own, or the view's layer's contents when the CPU drew them.
+        if let Some(layer) = self.layer() {
+            // SAFETY: on the main thread; the array is a copy, which taking layers off leaves as it is.
+            if let Some(sublayers) = unsafe { layer.sublayers() } {
+                for sublayer in sublayers.iter() {
+                    sublayer.removeFromSuperlayer();
+                }
+            }
+            // SAFETY: no contents is a valid value for any layer.
+            unsafe { layer.setContents(None) };
+        }
+    }
 }

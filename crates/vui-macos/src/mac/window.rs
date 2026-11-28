@@ -80,8 +80,12 @@ define_class!(
             if self.ivars().quit_on_close {
                 NSApplication::sharedApplication(self.mtm()).terminate(None);
             } else if let Some(view) = self.ivars().view.load() {
+                // Only this window goes: its app hears it, then the window lets go of the app, and
+                // the app of the window.
                 let effects = view.with_host(|h| h.closing()).unwrap_or_default();
                 view.after_input(effects);
+                view.release();
+                forget(&view);
             }
         }
     }
