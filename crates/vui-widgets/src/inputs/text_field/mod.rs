@@ -66,6 +66,11 @@ struct Spec {
     pass_keys: bool,
     /// No outline or focus halo, for a field inside a box that draws its own.
     bare: bool,
+    /// Nothing drawn at rest: a fill under the pointer, the fill and outline while focused. For a
+    /// field in a header beside quiet controls.
+    quiet: bool,
+    /// Room between the box's edge and the text (or the icons), at each side.
+    inset: f32,
     mono: bool,
     large: bool,
     select_on_focus: bool,
@@ -209,8 +214,8 @@ impl<M: 'static> TextFieldWidget<M> {
         let line = style.line_height;
         let top = snap(if self.spec.multiline { content.y + PAD_Y } else { content.y + (content.h - line) / 2.0 });
         let icon_y = snap(top + (line - ICON) / 2.0);
-        let mut left = content.x + PAD_X;
-        let mut right = content.right() - PAD_X;
+        let mut left = content.x + self.spec.inset;
+        let mut right = content.right() - self.spec.inset;
         let leading = self.spec.leading.map(|_| {
             let at = rect(left, icon_y, ICON, ICON);
             left += ICON + GAP;

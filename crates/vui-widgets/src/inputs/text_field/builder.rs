@@ -122,6 +122,20 @@ impl<M: 'static> TextField<M> {
         self.bg(Fill::NONE)
     }
 
+    /// Draws nothing at rest: the field's fill comes under the pointer, and the fill with the outline
+    /// and halo while it has focus. For a field in a card's header beside quiet icon buttons.
+    pub fn quiet(mut self) -> Self {
+        self.widget.spec.quiet = true;
+        self.bg(Fill::NONE)
+    }
+
+    /// The room between the box's edge and the text, at each side (12 by default): a field in a
+    /// tight header takes less so its text lines up with the rows below.
+    pub fn inset(mut self, x: f32) -> Self {
+        self.widget.spec.inset = x.max(0.0);
+        self
+    }
+
     /// Selects everything when focus arrives by anything but a click.
     pub fn select_on_focus(mut self) -> Self {
         self.widget.spec.select_on_focus = true;
@@ -139,6 +153,8 @@ pub(crate) const FIELD: Spec = Spec {
     clearable: false,
     pass_keys: false,
     bare: false,
+    quiet: false,
+    inset: PAD_X,
     mono: false,
     large: false,
     select_on_focus: false,

@@ -76,7 +76,17 @@ impl<M: 'static> Widget<M> for TextFieldWidget<M> {
         // The border goes over to the accent as the field gains focus, and a faint halo grows around it.
         let edge = palette.line.lerp(palette.text_3, cx.hover * 0.7).lerp(palette.accent, focus);
         let (outline, radii, smooth) = (cx.rect, cx.radii, cx.smooth);
-        if !self.spec.bare {
+        if self.spec.quiet {
+            // At rest nothing; the hover fill under the pointer; the field's own fill and outline as focus comes.
+            let shown = cx.hover.max(focus);
+            if shown > 0.01 {
+                let fill = palette.hover.lerp(palette.field, focus);
+                cx.quad(Quad::new(outline).radii(radii).smooth(smooth).fill(fill.mul_alpha(alpha * shown)));
+            }
+            if focus > 0.01 {
+                cx.quad(Quad::new(outline).radii(radii).smooth(smooth).border(1.0, edge.mul_alpha(alpha * focus)));
+            }
+        } else if !self.spec.bare {
             cx.quad(Quad::new(outline).radii(radii).smooth(smooth).border(1.0, edge.mul_alpha(alpha)));
         }
         if focus > 0.01 && !self.spec.bare {
