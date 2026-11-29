@@ -59,6 +59,17 @@ impl VuiView {
         }
     }
 
+    /// Brings the window to the front of the app and the app to the front, with the keyboard.
+    pub(super) fn raise(&self) {
+        let Some(window) = self.window() else { return };
+        if window.isMiniaturized() {
+            window.deminiaturize(None);
+        }
+        window.makeKeyAndOrderFront(None);
+        #[allow(deprecated)]
+        NSApplication::sharedApplication(self.mtm()).activateIgnoringOtherApps(true);
+    }
+
     pub(super) fn set_full_screen(&self, on: Option<bool>) {
         let Some(window) = self.window() else { return };
         let is = window.styleMask().contains(NSWindowStyleMask::FullScreen);

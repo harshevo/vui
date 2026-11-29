@@ -16,6 +16,7 @@ enum Msg {
     ToggleGrid,
     Ping,
     Big,
+    Front,
     Export,
     Exported(NotificationResponse),
 }
@@ -40,6 +41,7 @@ impl App for Editor {
             Msg::ToggleGrid => self.grid = !self.grid,
             Msg::Ping => cx.notify(Notification::new("Done").body("Export finished")),
             Msg::Big => cx.toggle_full_screen(),
+            Msg::Front => cx.raise(),
             Msg::Export => cx.notify_then(Notification::new("Exported").body("notes.md").action("Open").action("Show in Finder"), Msg::Exported),
             Msg::Exported(answer) => self.answers.push(answer),
         }
@@ -52,7 +54,7 @@ impl App for Editor {
     fn menus(&self) -> Vec<Menu<Msg>> {
         vec![
             Menu::new("File", [MenuItem::new("Open…", Msg::Open).shortcut(Shortcut::cmd('o')), MenuItem::new("Save…", Msg::Save).shortcut(Shortcut::cmd('s')).enabled(!self.files.is_empty())]),
-            Menu::new("View", [MenuItem::new("Grid", Msg::ToggleGrid).checked(self.grid), MenuItem::separator(), MenuItem::new("Full Screen", Msg::Big)]),
+            Menu::new("View", [MenuItem::new("Grid", Msg::ToggleGrid).checked(self.grid), MenuItem::separator(), MenuItem::new("Full Screen", Msg::Big), MenuItem::new("Bring to Front", Msg::Front)]),
         ]
     }
 
@@ -158,4 +160,12 @@ fn full_screen_goes_out_as_an_effect() {
     t.effects();
     t.choose("View", "Full Screen");
     assert!(t.effects().contains(&Effect::FullScreen(None)));
+}
+
+#[test]
+fn raising_the_window_goes_out_as_an_effect() {
+    let mut t = editor();
+    t.effects();
+    t.choose("View", "Bring to Front");
+    assert!(t.effects().contains(&Effect::Raise));
 }

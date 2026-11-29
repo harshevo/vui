@@ -133,6 +133,9 @@ pub struct Ui<M: 'static> {
     driver: Option<Box<dyn Driver<M>>>,
     /// Light or dark, as the system has it. Hosted apps are told when it changes.
     system: Mode,
+    /// The accessibility settings as the window was given them; `core.env.prefs` adds the theme's
+    /// own `motion.still`.
+    asked_prefs: vui_core::Preferences,
     quit: bool,
     pass_clicks: Option<bool>,
     take_keys: Option<bool>,
@@ -205,6 +208,7 @@ impl<M: 'static> Ui<M> {
             flagged: HashSet::new(),
             timers: Vec::new(),
             platform: platform::Platform::default(),
+            asked_prefs: vui_core::Preferences::DEFAULT,
             devtools: devtools::DevTools::default(),
         }
     }
@@ -334,6 +338,14 @@ impl<M: 'static> Ui<M> {
     }
 
     pub fn set_theme(&mut self, theme: Theme) {
+        // Motion turned off by the app holds as Reduce Motion does.
+        let mut prefs = self.asked_prefs;
+        prefs.reduce_motion |= theme.motion.still;
+        if prefs.reduce_motion && !self.core.env.prefs.reduce_motion {
+            // One tick lets everything moving reach its end.
+            self.core.animating = true;
+        }
+        self.core.env.prefs = prefs;
         self.core.env.res.fonts.set_families(theme.font_sans, theme.font_mono);
         self.core.env.theme = Rc::new(theme.adapted(&self.core.env.prefs));
         self.core.env.designed = Rc::new(theme);

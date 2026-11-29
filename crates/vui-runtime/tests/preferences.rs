@@ -47,3 +47,25 @@ fn larger_text_and_contrast_adapt_the_theme_and_back() {
     assert_eq!(t.rect("l").h, h);
     assert_eq!(t.ui.theme().palette.line, line, "the designed theme is kept underneath");
 }
+
+#[test]
+fn a_theme_with_motion_still_jumps_as_reduced_motion_does_and_moves_again_after() {
+    let mut t = ui(200.0, 100.0);
+    let mut still = t.ui.theme().clone();
+    still.motion.still = true;
+    t.ui.set_theme(still.clone());
+    assert!(t.ui.preferences().reduce_motion, "the app's setting holds whatever the system says");
+    t.ui.set_preferences(Preferences::DEFAULT);
+    assert!(t.ui.preferences().reduce_motion, "a system change keeps it");
+    let boxed = |w: f32| column().child(div().key("box").width(w).height(20.0).bg(Tone::Side).transition(Spring::SMOOTH));
+    t.view(boxed(50.0));
+    t.view(boxed(150.0));
+    t.advance(1.0 / 60.0);
+    assert_eq!(t.rect("box").w, 150.0, "one frame and it is there");
+    still.motion.still = false;
+    t.ui.set_theme(still);
+    assert!(!t.ui.preferences().reduce_motion);
+    t.view(boxed(50.0));
+    t.advance(1.0 / 60.0);
+    assert!(t.rect("box").w > 50.0, "springing back again");
+}

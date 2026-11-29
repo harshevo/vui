@@ -56,6 +56,7 @@ impl<M: 'static> Ui<M> {
                     Effect::Notify { id: p.next, notification }
                 }
                 Request::FullScreen(on) => Effect::FullScreen(on),
+                Request::Raise => Effect::Raise,
             };
             self.core.out.effects.push(effect);
         }

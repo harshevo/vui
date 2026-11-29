@@ -106,6 +106,10 @@ impl Slot {
                     Effect::Embeds(list) if !list.is_empty() => {
                         warn_once("web, video and PDF views are macOS-only for now; their placeholders show instead");
                     }
+                    Effect::Raise => {
+                        self.window.set_minimized(false);
+                        self.window.focus_window();
+                    }
                     Effect::FullScreen(on) => {
                         let is = self.window.fullscreen().is_some();
                         if on.is_none_or(|on| on != is) {

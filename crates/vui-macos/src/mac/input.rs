@@ -86,6 +86,7 @@ impl VuiView {
                 Effect::Save { id, dialog } => self.open_dialog(id, &dialog, true),
                 Effect::Notify { id, notification } => self.notify(id, &notification),
                 Effect::FullScreen(on) => self.set_full_screen(on),
+                Effect::Raise => self.raise(),
                 Effect::Menus(menus) => self.set_menus(&menus),
                 Effect::StatusItem(item) => self.set_status_item(item.as_ref()),
                 Effect::Embeds(list) => self.set_embeds(&list),

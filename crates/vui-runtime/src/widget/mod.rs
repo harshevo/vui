@@ -81,8 +81,9 @@ pub struct Env {
 
 impl Env {
     pub fn new(res: Resources, theme: Theme, scale: f32) -> Env {
+        let prefs = vui_core::Preferences { reduce_motion: theme.motion.still, ..vui_core::Preferences::DEFAULT };
         let designed = Rc::new(theme);
-        Env { res, theme: designed.clone(), scale, window: 0.0, prefs: vui_core::Preferences::DEFAULT, designed }
+        Env { res, theme: designed.clone(), scale, window: 0.0, prefs, designed }
     }
 
     pub fn fonts(&self) -> &Fonts {

@@ -229,6 +229,9 @@ pub struct Motion {
     pub snappy: Spring,
     pub smooth: Spring,
     pub morph: Spring,
+    /// The app has turned motion off, as the system's Reduce Motion does: springs and transitions
+    /// jump to their ends, keyframes hold their first pose, and effects hold still.
+    pub still: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -399,7 +402,7 @@ impl Theme {
                 title: TextToken { size: 24.0, line_height: 32.0, weight: 600 },
                 mono: TextToken { size: 12.0, line_height: 18.0, weight: 400 },
             },
-            motion: Motion { fast: 0.12, snappy: Spring::SNAPPY, smooth: Spring::SMOOTH, morph: Spring::MORPH },
+            motion: Motion { fast: 0.12, snappy: Spring::SNAPPY, smooth: Spring::SMOOTH, morph: Spring::MORPH, still: false },
             font_sans: "Inter",
             font_mono: "JetBrains Mono",
             control: 32.0,

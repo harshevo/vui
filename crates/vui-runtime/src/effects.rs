@@ -25,6 +25,8 @@ pub enum Effect {
     Notify { id: u64, notification: Notification },
     /// Go full screen (true), leave it (false), or switch (None).
     FullScreen(Option<bool>),
+    /// Bring the window to the front and give it the keyboard: the person asked for it again.
+    Raise,
     /// The app's own menus, to put in the menu bar in place of the ones before. Report choices
     /// with `Ui::choose_menu(id)`.
     Menus(Vec<MenuSpec>),

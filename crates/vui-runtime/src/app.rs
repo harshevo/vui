@@ -116,6 +116,7 @@ pub(crate) enum Request<M> {
     Save(FileDialog, Box<dyn FnOnce(Option<PathBuf>) -> M>),
     Notify(Notification, Option<Box<dyn FnOnce(NotificationResponse) -> M>>),
     FullScreen(Option<bool>),
+    Raise,
 }
 
 /// Where background tasks send their answers.
@@ -222,6 +223,12 @@ impl<M: 'static> Cx<M> {
 
     pub fn toggle_full_screen(&mut self) {
         self.requests.push(Request::FullScreen(None));
+    }
+
+    /// Brings the window to the front: the person asked again for something it already shows,
+    /// such as a settings window opened a second time. Never call it on the app's own initiative.
+    pub fn raise(&mut self) {
+        self.requests.push(Request::Raise);
     }
 }
 
