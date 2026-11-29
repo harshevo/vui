@@ -279,8 +279,8 @@ pub struct Glass {
 impl Glass {
     pub fn for_mode(mode: Mode) -> Glass {
         match mode {
-            Mode::Light => Glass { tint: Color::hex(0xffffff), opacity: 0.55, blur: 28.0, saturation: 1.15, refraction: 6.0, dispersion: 0.25, rim: 0.6, specular: 0.35, grain: 0.02, floating: false },
-            Mode::Dark => Glass { tint: Color::hex(0x14171d), opacity: 0.62, blur: 32.0, saturation: 1.2, refraction: 6.0, dispersion: 0.25, rim: 0.45, specular: 0.25, grain: 0.03, floating: false },
+            Mode::Light => Glass { tint: Color::hex(crate::palette::PAPER[0]), opacity: 0.55, blur: 28.0, saturation: 1.15, refraction: 6.0, dispersion: 0.25, rim: 0.6, specular: 0.35, grain: 0.02, floating: false },
+            Mode::Dark => Glass { tint: Color::hex(crate::palette::PAPER[9]), opacity: 0.62, blur: 32.0, saturation: 1.2, refraction: 6.0, dispersion: 0.25, rim: 0.45, specular: 0.25, grain: 0.03, floating: false },
         }
     }
 
@@ -319,64 +319,47 @@ impl Theme {
         }
     }
 
+    /// The palette's Paper theme: Paper sheets and ink, Indigo for the one accent (`crate::palette`).
     pub fn light() -> Theme {
-        Theme::base(
-            Mode::Light,
-            Palette {
-                bg: Color::hex(0xffffff),
-                side: Color::hex(0xf5f5f6),
-                line: Color::hex(0xe6e6e9),
-                wash: Color::hex(0x18181b).with_alpha(0.06),
-                hover: Color::hex(0x18181b).with_alpha(0.04),
-                text: Color::hex(0x18181b),
-                text_2: Color::hex(0x56565e),
-                text_3: Color::hex(0x6e6e76),
-                accent: Color::hex(0x4f5bd5),
-                on_accent: Color::hex(0xffffff),
-                danger: Color::hex(0xd42424),
-                on_danger: Color::hex(0xffffff),
-                success: Color::hex(0x15803d),
-                warning: Color::hex(0xd97706),
-                orange: Color::hex(0xf97f2c),
-                blue: Color::hex(0x2f7cf6),
-                purple: Color::hex(0x8b5cf6),
-                field: Color::hex(0x18181b).with_alpha(0.04),
-                track_off: Color::hex(0xd4d4d8),
-                knob: Color::hex(0xffffff),
-                ring: Color::BLACK.with_alpha(0.08),
-                scrim: Color::BLACK.with_alpha(0.6),
-            },
-        )
+        crate::palette::THEMES[0].theme()
     }
 
+    /// The palette's Graphite theme: Graphite sheets, near-white text, Indigo 400 for the accent.
     pub fn dark() -> Theme {
-        Theme::base(
-            Mode::Dark,
-            Palette {
-                bg: Color::hex(0x161618),
-                side: Color::hex(0x0e0e10),
-                line: Color::hex(0x2a2a2e),
-                wash: Color::WHITE.with_alpha(0.08),
-                hover: Color::WHITE.with_alpha(0.05),
-                text: Color::hex(0xededf0),
-                text_2: Color::hex(0xa8a8af),
-                text_3: Color::hex(0x8a8a92),
-                accent: Color::hex(0x8c96fa),
-                on_accent: Color::hex(0x0e0e10),
-                danger: Color::hex(0xf87171),
-                on_danger: Color::hex(0x161618),
-                success: Color::hex(0x4ade80),
-                warning: Color::hex(0xfbbf24),
-                orange: Color::hex(0xfb923c),
-                blue: Color::hex(0x60a5fa),
-                purple: Color::hex(0xa78bfa),
-                field: Color::WHITE.with_alpha(0.05),
-                track_off: Color::hex(0x3f3f46),
-                knob: Color::hex(0xe4e4e7),
-                ring: Color::WHITE.with_alpha(0.10),
-                scrim: Color::BLACK.with_alpha(0.6),
-            },
-        )
+        crate::palette::THEMES[6].theme()
+    }
+
+    /// The palette every theme starts from before its colours are picked: neutral and readable,
+    /// so a field a theme leaves alone is still sound.
+    pub(crate) fn seed(mode: Mode) -> Palette {
+        use crate::palette::*;
+        let light = mode == Mode::Light;
+        let (bg, side, text) = if light { (PAPER[0], PAPER[2], GRAPHITE[9]) } else { (GRAPHITE[9], 0x171614, PAPER[0]) };
+        let (bg, side, text) = (Color::hex(bg), Color::hex(side), Color::hex(text));
+        Palette {
+            bg,
+            side,
+            line: side,
+            wash: text.with_alpha(0.06),
+            hover: text.with_alpha(0.04),
+            text,
+            text_2: text,
+            text_3: text,
+            accent: tone(INDIGO, if light { 600 } else { 400 }),
+            on_accent: if light { Color::WHITE } else { side },
+            danger: tone(CRIMSON, if light { 700 } else { 400 }),
+            on_danger: if light { Color::WHITE } else { side },
+            success: tone(SAGE, if light { 700 } else { 400 }),
+            warning: tone(AMBER, if light { 600 } else { 400 }),
+            orange: tone(CORAL, if light { 600 } else { 400 }),
+            blue: tone(SKY, if light { 600 } else { 400 }),
+            purple: tone(INDIGO, if light { 500 } else { 300 }),
+            field: text.with_alpha(0.04),
+            track_off: side,
+            knob: Color::WHITE,
+            ring: Color::BLACK.with_alpha(0.08),
+            scrim: Color::BLACK.with_alpha(0.6),
+        }
     }
 
     /// The black island: the notch and the ask panel grown from it. Always dark, whatever the system mode.
@@ -391,7 +374,7 @@ impl Theme {
         t
     }
 
-    fn base(mode: Mode, palette: Palette) -> Theme {
+    pub(crate) fn base(mode: Mode, palette: Palette) -> Theme {
         Theme {
             mode,
             palette,
@@ -428,7 +411,8 @@ mod tests {
     fn text_meets_contrast_in_both_modes() {
         for t in [Theme::light(), Theme::dark(), Theme::island()] {
             let p = &t.palette;
-            assert!(p.text.contrast_ratio(p.bg) >= 15.0, "{:?} primary text", t.mode);
+            // Graphite 900 on Paper 50 is 14.8:1 and Paper 50 on Paper 900 13.8:1: AAA with room.
+            assert!(p.text.contrast_ratio(p.bg) >= 13.0, "{:?} primary text", t.mode);
             assert!(p.text_2.contrast_ratio(p.bg) >= 7.0, "{:?} secondary text", t.mode);
             assert!(p.accent.contrast_ratio(p.bg) >= 4.5, "{:?} accent as text or ring", t.mode);
             assert!(p.on_accent.contrast_ratio(p.accent) >= 4.5, "{:?} label on a primary button", t.mode);

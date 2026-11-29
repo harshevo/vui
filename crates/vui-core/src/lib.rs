@@ -16,6 +16,7 @@ pub mod image;
 pub mod input;
 pub mod keyframes;
 pub mod look;
+pub mod palette;
 pub mod resources;
 pub mod preferences;
 pub mod scene;

@@ -3,7 +3,8 @@
 //! loads and watches the same file, so a change made anywhere repaints everything.
 //!
 //! ```toml
-//! theme = "porcelain"        # porcelain | graphite | vmac-classic | a file in themes/
+//! theme = "porcelain"        # paper, stone, sky, coral, amber (light); slate, graphite, indigo,
+//!                            # sage, crimson (dark); porcelain; vmac-classic; a file in themes/
 //! mode = "system"            # system | light | dark
 //! dark_theme = "graphite"    # the dark half when mode = "system"
 //! [base]
@@ -31,8 +32,9 @@ use crate::color::Color;
 use crate::theme::{Glass, Mode, Theme};
 use toml::{Table, Value};
 
-/// The built-in theme names.
-pub const THEMES: [&str; 3] = ["vmac-classic", "porcelain", "graphite"];
+/// The built-in theme names: the app's own, Porcelain (Paper or Graphite on glass, by the mode), and
+/// the palette's ten (`crate::palette::THEMES`), five light then five dark.
+pub const THEMES: [&str; 12] = ["vmac-classic", "porcelain", "paper", "stone", "sky", "coral", "amber", "slate", "graphite", "indigo", "sage", "crimson"];
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum ModeChoice {
@@ -387,65 +389,31 @@ fn under(bottom: Table, top: Table) -> Table {
     out
 }
 
-/// A built-in theme in `mode`. Porcelain is light and Graphite dark; asked for the other mode,
-/// each gives its partner.
+/// A built-in theme in `mode`. Porcelain is Paper on glass in light mode and Graphite on glass in
+/// dark; each of the palette's ten is its own mode whatever `mode` says, Graphite on glass as it
+/// always was.
 pub fn named(name: &str, mode: Mode) -> Option<Theme> {
     match (name, mode) {
         ("vmac-classic", m) => Some(Theme::for_mode(m)),
-        ("porcelain", Mode::Light) | ("graphite", Mode::Light) => Some(porcelain()),
-        ("porcelain", Mode::Dark) | ("graphite", Mode::Dark) => Some(graphite()),
-        _ => None,
+        ("porcelain", Mode::Light) => Some(porcelain()),
+        ("porcelain", Mode::Dark) | ("graphite", _) => Some(graphite()),
+        (id, _) => crate::palette::theme(id),
     }
 }
 
-/// White canvas, beige surfaces, light blue accents.
+/// The palette's light look (`crate::palette`) on frosted glass: floating panels, the palette,
+/// menus and the ticket are glass (plan §15). Its colours are [`Theme::light`]'s.
 pub fn porcelain() -> Theme {
     let mut t = Theme::light();
-    let p = &mut t.palette;
-    p.bg = Color::hex(0xFFFFFF);
-    p.side = Color::hex(0xF4EEE3);
-    p.line = Color::hex(0xE6DCCB);
-    p.wash = Color::hex(0x7DB4E6).with_alpha(0.18);
-    p.hover = Color::hex(0x1D1B17).with_alpha(0.04);
-    p.text = Color::hex(0x1D1B17);
-    p.text_2 = Color::hex(0x5C574E);
-    p.text_3 = Color::hex(0x6F685C);
-    p.accent = Color::hex(0x7DB4E6);
-    // The light blue is too faint for white text, so text on it is dark.
-    p.on_accent = Color::hex(0x10273D);
-    p.success = Color::hex(0x157A52);
-    p.danger = Color::hex(0xC0392B);
-    p.blue = Color::hex(0x2E6EA8);
-    p.purple = Color::hex(0x8C7CF0);
-    p.field = Color::hex(0xEFE7D9);
-    p.track_off = Color::hex(0xE6DCCB);
-    t.ext.set("surface", Color::hex(0xFAF7F1));
-    // Frosted glass on floating panels, palette, menus and the ticket (plan §15).
+    t.ext.set("surface", crate::palette::tone(crate::palette::STONE, 50));
     t.glass.floating = true;
     t
 }
 
-/// Dark blue-grey surfaces with the same light blue.
+/// The palette's dark look on frosted glass. Its colours are [`Theme::dark`]'s.
 pub fn graphite() -> Theme {
     let mut t = Theme::dark();
-    let p = &mut t.palette;
-    p.bg = Color::hex(0x14171D);
-    p.side = Color::hex(0x0D0F13);
-    p.line = Color::hex(0x272C36);
-    p.wash = Color::hex(0x86BDF2).with_alpha(0.14);
-    p.hover = Color::WHITE.with_alpha(0.04);
-    p.text = Color::hex(0xE9EBEF);
-    p.text_2 = Color::hex(0xA5ACB8);
-    p.text_3 = Color::hex(0x818A99);
-    p.accent = Color::hex(0x86BDF2);
-    p.on_accent = Color::hex(0x0D1A27);
-    p.success = Color::hex(0x2BC48A);
-    p.danger = Color::hex(0xF2686A);
-    p.blue = Color::hex(0xA9D1F7);
-    p.purple = Color::hex(0xA99BFF);
-    p.field = Color::hex(0x0F1217);
-    p.track_off = Color::hex(0x272C36);
-    t.ext.set("surface", Color::hex(0x14171D));
+    t.ext.set("surface", t.palette.bg);
     t.glass.floating = true;
     t
 }
