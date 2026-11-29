@@ -102,9 +102,10 @@ vui animates with springs, so motion is interruptible and never ends abruptly.
 - **`.disappear()`** is its pair. When the view drops a keyed element, it fades out and sinks a
   little in place, then goes. While it fades it takes no clicks, focus or screen-reader attention.
   If the view brings it back in time, it fades back in.
-- **`.elastic(edge)`** hangs a keyed element on one side, as a panel on a side of the window: it
-  slides in across that side on `Spring::ELASTIC`, a little past its place and back, and when the
-  view drops it slides out on `Spring::ELASTIC_AWAY` and goes. It bends with its motion (below).
+- **`.elastic(edge)`** hangs a keyed element on one side, as a panel on a side of the window: added
+  to a box already on screen, it slides in across that side on `Spring::ELASTIC`, a little past its
+  place and back, and when the view drops it slides out on `Spring::ELASTIC_AWAY` and goes. In the
+  first view, or with a new screen, it is simply there. It bends with its motion (below).
 - **`.glide()`** moves an element to where a new view lays it out the way a window moves into its
   tile on a tiling desktop: drawn at first where it was, it springs there on `Spring::TILE`,
   moving and resizing, with what it holds laid out at the size it is drawn at (below).
@@ -176,7 +177,8 @@ the same sums on the CPU. Sliding out it moves across its side and is cut there,
 it. Past its place, where the spring overshoots, it does not come loose: its far side reaches
 further and what it holds stretches from the side it hangs on. And its far side bows with its
 speed, the middle lagging the corners, so it flexes like jelly as it comes in and settles. Give the
-room beside it the same spring and the room's edge keeps pace with the panel's far side:
+room beside it the same spring and the room's edge keeps pace with the panel's far side. Keep the
+room in the view while the panel is away, at no width, so the panel is added to a box on screen:
 
 ```rust
 use vui::prelude::*;

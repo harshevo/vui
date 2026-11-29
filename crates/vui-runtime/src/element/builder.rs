@@ -192,9 +192,11 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
-    /// Hangs the element on one side of its box, as a panel on a side of the window: when it first
-    /// shows up it slides in across `edge` on [`Spring::ELASTIC`], a little past its place and back,
-    /// and when it leaves it slides out across it on [`Spring::ELASTIC_AWAY`] before it is removed.
+    /// Hangs the element on one side of its box, as a panel on a side of the window: when the view
+    /// adds it to a box already on screen it slides in across `edge` on [`Spring::ELASTIC`], a little
+    /// past its place and back, and when it leaves it slides out across it on
+    /// [`Spring::ELASTIC_AWAY`] before it is removed. Built along with its box (the first view, a new
+    /// screen), it is simply there.
     /// It bends with its own motion ([`vui_core::elastic`]): its far side flexes as it moves, it
     /// stretches from `edge` rather than come loose past its place, and it is cut at `edge`, going as
     /// if under it. Only keyed elements can leave this way, as with [`disappear`](Builder::disappear);

@@ -108,6 +108,9 @@ the API.
 
 ### Fixed
 
+- An elastic panel slides in only when the view adds it to a box already on screen. One built
+  along with its box, in a window's first view or a new screen, is simply there, so a panel open
+  as the window opens no longer slides into the room already made for it.
 - Closing a window opened with `quit_on_close(false)` closes only it. On macOS the window is then
   freed with its app, renderer, surface, Metal layer and menus, so opening and closing such
   windows no longer keeps each one's memory until the app quits; on Windows and Linux its app now

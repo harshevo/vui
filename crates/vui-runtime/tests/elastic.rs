@@ -58,6 +58,20 @@ fn it_slides_in_past_its_place_and_back() {
 }
 
 #[test]
+fn built_along_with_its_room_it_is_simply_there() {
+    let mut t = ui(400.0, 200.0);
+    t.view(desk(true));
+    assert!(shown(&mut t) && bent(&t.scene()).is_none(), "the first view is simply drawn");
+    // A new screen with the panel on it: its room comes with it, so it doesn't slide in either.
+    let screen = |other: bool| row().fill().child(other.then(|| div().key("other").fill())).child((!other).then(|| row().key("screen").fill().child(desk(true))));
+    t.view(screen(true));
+    t.settle();
+    t.view(screen(false));
+    assert!(shown(&mut t) && bent(&t.scene()).is_none(), "a new screen is simply drawn");
+    assert_eq!(t.rect("panel").x, 400.0 - WIDE);
+}
+
+#[test]
 fn the_room_beside_it_keeps_pace_with_its_far_side() {
     let mut t = ui(400.0, 200.0);
     t.view(desk(false));

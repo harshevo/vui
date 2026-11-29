@@ -20,9 +20,6 @@ impl<M: 'static> Node<M> {
         if appear {
             anim.appear(opacity, transition.unwrap_or(Spring::SMOOTH));
         }
-        if elastic.is_some() {
-            anim.slide = Some(slide(1.0, 0.0, Spring::ELASTIC));
-        }
         Node {
             id: ids.next(),
             key,
@@ -258,6 +255,17 @@ fn glides_by(glide: Option<Vec<Key>>, key: Option<&Key>) -> Vec<Key> {
     }
 }
 
+impl<M: 'static> Node<M> {
+    /// The view added this node to a box already on screen: hung on a side, it slides in across it.
+    /// One built along with its box (the first view, a new screen) is simply there, like the rest.
+    fn arrive(mut self) -> Self {
+        if self.elastic.is_some() {
+            self.anim.slide = Some(slide(1.0, 0.0, Spring::ELASTIC));
+        }
+        self
+    }
+}
+
 /// Matches new child elements to the nodes already there: by key when they have one, else by position
 /// and widget type. Matches keep their state; the rest are built fresh, and nodes nobody claimed are
 /// dropped, or, if they `disappear`, kept where they were while they fade out. Elements that glide
@@ -292,7 +300,7 @@ pub(crate) fn reconcile<M: 'static>(old: &mut Vec<Node<M>>, new: Vec<Element<M>>
                 out.push(node);
             }
             None => {
-                out.push(Node::build(el, ids, env));
+                out.push(Node::build(el, ids, env).arrive());
                 dirty = Dirty::Layout;
             }
         }
