@@ -182,6 +182,15 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// [`appear`](Builder::appear), moving in from a little to its left instead of rising from below,
+    /// and leaving the same way: for a flyout that opens beside what opened it.
+    fn appear_beside(mut self) -> Self {
+        let base = self.base_mut();
+        base.appear = true;
+        base.appear_beside = true;
+        self
+    }
+
     /// Fades the element out and lets it sink a little when it leaves the view, before it is
     /// removed: the pair of [`appear`](Builder::appear). Only keyed elements can leave this way,
     /// since the key is what tells the element that left from one that changed. While it fades it
@@ -351,6 +360,14 @@ pub trait Builder<M: 'static>: Styled {
             base.a11y.description = Some(text.clone());
         }
         base.input.tooltip = Some(text);
+        self
+    }
+
+    /// Shows the [`tooltip`](Builder::tooltip) beside the element, to its right and centred on it
+    /// (to its left where the window has no room), instead of under it: for the buttons of a rail
+    /// or sidebar, whose tip would otherwise cover the next button.
+    fn tooltip_beside(mut self) -> Self {
+        self.base_mut().input.tooltip_beside = true;
         self
     }
 

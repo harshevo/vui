@@ -73,6 +73,8 @@ pub(crate) struct Anim {
     inset: [Option<SpringValue>; 4],
     /// How far below its place an appearing element still is.
     pub rise: Option<SpringValue>,
+    /// The rise is across, from the left, instead of up from below.
+    pub beside: bool,
     /// How far an elastic element has slid out across its side: 0 in place, 1 gone.
     pub slide: Option<SpringValue>,
     fill: Option<FillAnim>,
@@ -100,6 +102,7 @@ impl Anim {
             height: None,
             inset: [None, None, None, None],
             rise: None,
+            beside: false,
             slide: None,
             fill: None,
             transform: None,
@@ -498,7 +501,8 @@ impl<M: 'static> Node<M> {
             self.aim_glide(origin, cx);
         }
         let rise = self.anim.rise.as_ref().map_or(0.0, SpringValue::value);
-        let at = pt(origin.x + self.layout.origin.x, origin.y + self.layout.origin.y + rise);
+        let (dx, dy) = if self.anim.beside { (-rise, 0.0) } else { (0.0, rise) };
+        let at = pt(origin.x + self.layout.origin.x + dx, origin.y + self.layout.origin.y + dy);
         self.laid = Rect::from_origin_size(at, self.layout.size);
         self.rect = match &self.anim.glide {
             Some(off) => {

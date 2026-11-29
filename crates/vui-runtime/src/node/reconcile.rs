@@ -11,7 +11,7 @@ impl<M: 'static> Node<M> {
             children = lazy.children(range.clone());
             (lazy, range)
         });
-        let Base { style: asked, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height, glide } = base;
+        let Base { style: asked, rules, decor, input, a11y, key, transition, appear, appear_beside, disappear, elastic, ease_height, glide } = base;
         let glide = glides_by(glide, key.as_ref());
         let style = responsive::resolve(asked, &rules, env.window);
         let opacity = decor.opacity;
@@ -19,6 +19,7 @@ impl<M: 'static> Node<M> {
         let mut anim = Anim::new(opacity);
         if appear {
             anim.appear(opacity, transition.unwrap_or(Spring::SMOOTH));
+            anim.beside = appear_beside;
         }
         Node {
             id: ids.next(),
@@ -65,7 +66,7 @@ impl<M: 'static> Node<M> {
             children = lazy.children(shown.clone());
             (lazy, shown)
         });
-        let Base { style: asked, rules, decor, input, a11y, key: _, transition, appear: _, disappear, elastic, ease_height, glide } = base;
+        let Base { style: asked, rules, decor, input, a11y, key: _, transition, appear: _, appear_beside: _, disappear, elastic, ease_height, glide } = base;
         self.glide = glides_by(glide, self.key.as_ref());
         self.disappear = disappear;
         self.elastic = elastic;

@@ -32,6 +32,8 @@ pub(crate) struct Input<M> {
     pub autofocus: bool,
     /// Shown under the element after the pointer rests on it.
     pub tooltip: Option<String>,
+    /// The tooltip goes beside the element, to its right, instead of under it: for a rail or sidebar.
+    pub tooltip_beside: bool,
     /// Keeps Tab inside the element while it shows: a dialog.
     pub trap_focus: bool,
 }
@@ -58,6 +60,7 @@ impl<M> Default for Input<M> {
             dismiss: None,
             autofocus: false,
             tooltip: None,
+            tooltip_beside: false,
             trap_focus: false,
         }
     }
@@ -109,6 +112,7 @@ impl<M: 'static> Input<M> {
             window_drag: self.window_drag,
             autofocus: self.autofocus,
             tooltip: self.tooltip,
+            tooltip_beside: self.tooltip_beside,
             trap_focus: self.trap_focus,
         }
     }

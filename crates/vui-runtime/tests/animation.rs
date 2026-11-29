@@ -390,6 +390,20 @@ fn an_appearing_element_fades_in_and_rises_into_place() {
 }
 
 #[test]
+fn an_element_appearing_beside_comes_in_from_the_left() {
+    let mut t = ui(200.0, 100.0);
+    t.view(column().padding(10.0).child(div().key("flyout").height(40.0).bg(Tone::Accent).appear_beside()));
+    let rest = 10.0;
+    let (start, y) = (t.rect("flyout").x, t.rect("flyout").y);
+    assert!(start < rest && y == rest, "starts to the left of its place, not below it: {start}, {y}");
+    t.advance(0.05);
+    let x = t.rect("flyout").x;
+    assert!(x > start && x < rest + 1.0, "moving across: {x}");
+    t.settle();
+    assert_eq!(t.rect("flyout").x, rest);
+}
+
+#[test]
 fn appearing_children_move_with_their_parent() {
     let mut t = ui(200.0, 100.0);
     t.view(column().child(column().key("page").appear().child(div().key("inner").height(20.0))));

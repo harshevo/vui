@@ -66,6 +66,16 @@ pub(crate) fn place(anchor: Rect, bubble: Size, window: Size) -> Rect {
     rect(x, y, bubble.w, bubble.h)
 }
 
+/// Where the bubble goes for an element at `anchor` whose tip goes beside it: to its right, centred
+/// on it, or to its left when there is no room on the right, and moved up or down to stay inside the
+/// window.
+pub(crate) fn place_beside(anchor: Rect, bubble: Size, window: Size) -> Rect {
+    let right = anchor.x + anchor.w + GAP;
+    let x = if right + bubble.w + EDGE > window.w && anchor.x - GAP - bubble.w >= EDGE { anchor.x - GAP - bubble.w } else { right };
+    let y = (anchor.y + (anchor.h - bubble.h) / 2.0).clamp(EDGE, (window.h - EDGE - bubble.h).max(EDGE));
+    rect(x, y, bubble.w, bubble.h)
+}
+
 /// Draws the showing tip, if any, on top of the scene.
 pub(crate) fn paint<M: 'static>(tip: &Tip, root: &Node<M>, env: &Env, window: Size, scene: &mut Scene) {
     if !tip.shown {
@@ -78,8 +88,27 @@ pub(crate) fn paint<M: 'static>(tip: &Tip, root: &Node<M>, env: &Env, window: Si
     style.wrap = TextWrap::Words;
     let layout: Rc<_> = env.res.fonts.layout_cached(text, &style, Some(MAX_WIDTH));
     let size = layout.size();
-    let bubble = place(node.rect, vui_core::size(size.w + PAD_X * 2.0, size.h + PAD_Y * 2.0), window);
+    let bubble_size = vui_core::size(size.w + PAD_X * 2.0, size.h + PAD_Y * 2.0);
+    let bubble = if node.input.tooltip_beside { place_beside(node.rect, bubble_size, window) } else { place(node.rect, bubble_size, window) };
     let bubble = bubble.snap(env.scale);
     scene.quad(Quad::new(bubble).fill(palette.text.mul_alpha(0.92)).radii(vui_core::Corners::all(6.0)));
     scene.text(layout, vui_core::pt(bubble.x + PAD_X, bubble.y + PAD_Y), palette.bg, None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vui_core::size;
+
+    #[test]
+    fn a_tip_beside_goes_right_centred_or_left_without_room() {
+        let window = size(800.0, 600.0);
+        let bubble = size(60.0, 20.0);
+        let at = place_beside(rect(10.0, 100.0, 40.0, 40.0), bubble, window);
+        assert_eq!(at, rect(56.0, 110.0, 60.0, 20.0), "right of it, centred");
+        let at = place_beside(rect(740.0, 100.0, 40.0, 40.0), bubble, window);
+        assert_eq!(at.x, 740.0 - GAP - 60.0, "left of it at the window's right edge");
+        let at = place_beside(rect(10.0, 585.0, 40.0, 10.0), bubble, window);
+        assert_eq!(at.y, 600.0 - EDGE - 20.0, "kept inside the window");
+    }
 }

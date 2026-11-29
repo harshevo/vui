@@ -9,6 +9,12 @@ the API.
 
 ### Added
 
+- For a sidebar: `.tooltip_beside()` shows an element's tooltip to its right, centred on it (to its
+  left where the window has no room), instead of under it; `Side::RightEnd` opens a popover beside
+  its anchor with their bottom edges lined up, for a button at a sidebar's foot; and
+  `.appear_beside()` brings an element in from a little to its left instead of up from below.
+  Popovers opening to the right (`Side::Right`, `Side::RightEnd`) now come in that way.
+
 - Pieces for dense, data-first screens: `data_grid` (a painted, virtualised table for thousands of
   rows with a pinned header and columns, sorting, resizing, sparklines, 52-week ranges, bars and a
   flash for changed cells), `treemap` (squarified tiles, grouped, coloured by a second number,

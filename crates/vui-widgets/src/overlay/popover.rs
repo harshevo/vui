@@ -20,6 +20,8 @@ pub enum Side {
     AboveEnd,
     /// Beside it on the right, top edges lined up: for a flyout from a tool rail.
     Right,
+    /// Beside it on the right, bottom edges lined up: for a flyout from the foot of a sidebar.
+    RightEnd,
 }
 
 /// The floating card's look: the page colour, a hairline border, round corners and a deep shadow.
@@ -128,8 +130,11 @@ impl<M: Clone + 'static> IntoElement<M> for Popover<M> {
                 Side::Above => layer.bottom(pct(100.0)).left(0.0).margin_y(GAP),
                 Side::AboveEnd => layer.bottom(pct(100.0)).right(0.0).margin_y(GAP),
                 Side::Right => layer.left(pct(100.0)).top(0.0).margin_x(GAP),
+                Side::RightEnd => layer.left(pct(100.0)).bottom(0.0).margin_x(GAP),
             };
             let layer = if match_width { layer.width(pct(100.0)) } else { layer };
+            // Beside its anchor, it comes in from the anchor's side rather than from below.
+            let content = if matches!(side, Side::Right | Side::RightEnd) { content.appear_beside() } else { content };
             layer.child(content)
         });
         let holder = div().align_items(Align::Stretch).children((anchor, card));

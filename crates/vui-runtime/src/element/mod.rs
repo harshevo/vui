@@ -207,6 +207,8 @@ pub struct Base<M> {
     pub(crate) key: Option<Key>,
     pub(crate) transition: Option<Spring>,
     pub(crate) appear: bool,
+    /// Its entrance (and exit) moves across from the left instead of up from below.
+    pub(crate) appear_beside: bool,
     pub(crate) disappear: bool,
     /// Slides in across this side when it shows up and out across it when it leaves, bent by its motion.
     pub(crate) elastic: Option<vui_core::Edge>,
@@ -228,6 +230,7 @@ impl<M> Default for Base<M> {
             key: None,
             transition: None,
             appear: false,
+            appear_beside: false,
             disappear: false,
             elastic: None,
             ease_height: false,
@@ -301,8 +304,8 @@ impl<M: 'static> Element<M> {
 
     fn map_rc<N: 'static>(self, f: &Rc<dyn Fn(M) -> N>) -> Element<N> {
         let Element { base, widget, children, lazy } = self;
-        let Base { style, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height, glide } = base;
-        let base = Base { style, rules, decor, input: input.map(f), a11y, key, transition, appear, disappear, elastic, ease_height, glide };
+        let Base { style, rules, decor, input, a11y, key, transition, appear, appear_beside, disappear, elastic, ease_height, glide } = base;
+        let base = Base { style, rules, decor, input: input.map(f), a11y, key, transition, appear, appear_beside, disappear, elastic, ease_height, glide };
         let widget: Box<dyn Erased<N>> = Box::new(Mapped { inner: widget, f: f.clone() });
         let lazy = lazy.map(|l| l.map(f));
         Element { base, widget, children: children.into_iter().map(|c| c.map_rc(f)).collect(), lazy }
