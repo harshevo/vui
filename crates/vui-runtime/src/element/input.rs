@@ -14,6 +14,9 @@ pub(crate) struct Input<M> {
     pub double_click: Option<Handler<M>>,
     pub secondary: Option<Handler<M>>,
     pub hover: Option<Box<dyn Fn(bool) -> M>>,
+    /// Sent with the element's border box, in window coordinates, whenever layout puts it somewhere
+    /// new, and once when first given.
+    pub layout: Option<Box<dyn Fn(Rect) -> M>>,
     pub key: Option<KeyHandler<M>>,
     pub drop: Option<Box<dyn Fn(Vec<PathBuf>) -> M>>,
     pub focus: Option<Focus>,
@@ -42,6 +45,7 @@ impl<M> Default for Input<M> {
             double_click: None,
             secondary: None,
             hover: None,
+            layout: None,
             key: None,
             drop: None,
             focus: None,
@@ -79,6 +83,10 @@ impl<M: 'static> Input<M> {
             hover: self.hover.map(|h| {
                 let f = f.clone();
                 Box::new(move |on: bool| f(h(on))) as Box<dyn Fn(bool) -> N>
+            }),
+            layout: self.layout.map(|h| {
+                let f = f.clone();
+                Box::new(move |r: Rect| f(h(r))) as Box<dyn Fn(Rect) -> N>
             }),
             key: self.key.map(|h| {
                 let f = f.clone();

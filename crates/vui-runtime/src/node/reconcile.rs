@@ -50,6 +50,7 @@ impl<M: 'static> Node<M> {
             leaving: false,
             ease: ease_height,
             eased: None,
+            placed: None,
         }
     }
 

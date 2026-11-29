@@ -112,8 +112,9 @@ impl<M: 'static> Ui<M> {
             core.paint_dirty = true;
         }
         self.sync();
-        if !sent.is_empty() {
-            self.core.out.messages.extend(sent);
+        // Messages from widgets that time moved, and from elements whose place it moved.
+        self.core.out.messages.extend(sent);
+        if !self.core.out.messages.is_empty() {
             self.pump();
         }
         self.fire_timers();

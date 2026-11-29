@@ -278,6 +278,16 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Sent with the element's border box, in window coordinates, after a layout that puts it
+    /// somewhere new (a window resized, a sibling grown), and once when the handler is first given.
+    /// For a view that must know where something was drawn: a drop target that needs its
+    /// neighbours' places, an overlay pinned beside it. Give it only while the answer is needed,
+    /// since every report is a message, and so an update.
+    fn on_layout(mut self, f: impl Fn(Rect) -> M + 'static) -> Self {
+        self.base_mut().input.layout = Some(Box::new(f));
+        self
+    }
+
     /// Sees key presses that reach the element, from itself or anything focused inside it. Return
     /// `None` to let the key carry on to the next handler.
     fn on_key(mut self, f: impl Fn(&KeyEvent) -> Option<M> + 'static) -> Self {

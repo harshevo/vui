@@ -65,6 +65,10 @@ impl<M: 'static> Ui<M> {
         }
         // A transition or a widget animation begun by this update needs frames from here on.
         core.animating |= self.root.as_ref().is_some_and(Node::animating);
+        // Elements may have been given `on_layout`, which reports their place even if nothing moved,
+        // and a drop target under a drag may now answer differently.
+        core.places = true;
+        core.aim = true;
         self.forget_missing();
     }
 

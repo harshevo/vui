@@ -23,7 +23,9 @@ impl<M: 'static> Run<'_, M> {
                     self.call(&path, &WidgetEvent::Input(&Event::PointerMoved { pos, mods }));
                 }
             }
-            self.update_hover(Some(pos));
+            // The press may have just turned into a drag: ask again.
+            let under = self.update_hover(Some(pos));
+            self.drag_moved(pos, under);
             return;
         }
         if let Some(path) = self.update_hover(Some(pos)) {
@@ -241,6 +243,15 @@ impl<M: 'static> Run<'_, M> {
         }
         if shown && !self.core.tip.shown {
             self.core.paint_dirty = true;
+        }
+    }
+
+    /// While a press is dragging something, tells the elements `under` the pointer where it is, from
+    /// the innermost outward until one uses it: how a drop target follows a drag across itself.
+    pub(crate) fn drag_moved(&mut self, pos: Point, under: Option<Vec<usize>>) {
+        let dragging = self.core.press.as_ref().is_some_and(|p| p.dragging);
+        if let (true, Some(path)) = (dragging, under) {
+            self.deliver(&path, &WidgetEvent::DragMoved(pos));
         }
     }
 

@@ -83,6 +83,11 @@ pub(crate) struct Core<M: 'static> {
     arrange_dirty: bool,
     paint_dirty: bool,
     animating: bool,
+    /// Elements may have moved, or been given `on_layout`, since their places were last reported.
+    places: bool,
+    /// The layout or the view changed: under a drag, what is under the pointer hears where it is
+    /// again, since it may now be a drop target that answers differently.
+    aim: bool,
     wake_at: Option<f32>,
     tip: tooltip::Tip,
 }
@@ -173,6 +178,8 @@ impl<M: 'static> Ui<M> {
                 arrange_dirty: true,
                 paint_dirty: true,
                 animating: false,
+                places: true,
+                aim: false,
                 wake_at: None,
                 tip: tooltip::Tip::default(),
             },
@@ -404,8 +411,8 @@ impl<M: 'static> Ui<M> {
         self.core.animating
     }
 
-    /// Lays the tree out if anything changed, and keeps hover in step with whatever moved under the
-    /// pointer.
+    /// Lays the tree out if anything changed, keeps hover in step with whatever moved under the
+    /// pointer, and tells elements that asked (`on_layout`) where they now are.
     pub(crate) fn sync(&mut self) {
         for _ in 0..4 {
             // Virtual lists build the rows that the last layout or scroll brought into view.
@@ -417,6 +424,19 @@ impl<M: 'static> Ui<M> {
             if !self.ensure_layout() {
                 break;
             }
+        }
+        // A drop target that has just appeared, moved or been drawn anew under a drag hears where
+        // the drag is, without waiting for the pointer to move.
+        if std::mem::take(&mut self.core.aim)
+            && let (Some(root), Some(pos)) = (self.root.as_mut(), self.core.pointer)
+        {
+            let under = hit(root, pos);
+            Run { root, core: &mut self.core }.drag_moved(pos, under);
+        }
+        if std::mem::take(&mut self.core.places)
+            && let Some(root) = self.root.as_mut()
+        {
+            root.report_places(&mut self.core.out.messages);
         }
     }
 
@@ -453,6 +473,8 @@ impl<M: 'static> Ui<M> {
         }
         core.arrange_dirty = false;
         core.paint_dirty = true;
+        core.places = true;
+        core.aim = true;
         if let Some(pos) = core.pointer {
             Run { root, core }.update_hover(Some(pos));
         }

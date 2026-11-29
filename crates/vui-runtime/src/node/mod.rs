@@ -273,6 +273,8 @@ pub(crate) struct Node<M: 'static> {
     /// last had.
     pub ease: bool,
     pub eased: Option<(f32, f32)>,
+    /// The border box last reported to `on_layout`, if it has a handler.
+    pub placed: Option<Rect>,
 }
 
 impl<M: 'static> LayoutNode<Env> for Node<M> {
@@ -361,6 +363,26 @@ impl<M: 'static> Node<M> {
     pub fn content_rect(&self, border_box: Rect) -> Rect {
         let p = self.eff.padding;
         border_box.deflate(Insets::new(p.top, p.right, p.bottom, p.left))
+    }
+
+    /// Tells each element with `on_layout` whose border box changed since it was last told, or that
+    /// was never told, where it is now. A node without a handler forgets what it was told, so a handler
+    /// given again later hears its place at once.
+    pub(crate) fn report_places(&mut self, out: &mut Vec<M>) {
+        if self.leaving {
+            return;
+        }
+        match &self.input.layout {
+            Some(h) if self.placed != Some(self.rect) => {
+                self.placed = Some(self.rect);
+                out.push(h(self.rect));
+            }
+            Some(_) => {}
+            None => self.placed = None,
+        }
+        for child in &mut self.children {
+            child.report_places(out);
+        }
     }
 
     /// True when `p` is on the node and not cut away by an ancestor.

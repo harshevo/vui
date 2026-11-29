@@ -220,14 +220,33 @@ You often don't need a breakpoint at all.
   DockPanel::new(title, body).views(…).tools(…).menu(…), Msg::Dock)` draws each stack as a card with
   one quiet header: the title, the panel's own views, its tools and a ⋯ menu (the other panels in
   the card, the app's items, fill the dock, close). No tabs: a card of several makes its title a menu
-  of them. Send each `DockMsg` to `docking.update`. A title dragged past 5 px shows five zones over
-  the stack under the pointer (the four edges split, the centre joins the stack); double-click it to
-  fill the dock (`DockMsg::Zoom`). Cards have no borders: they sit on the canvas (`Tone::Side`), the
-  card in use (the stack holding the one pressed last) is a `lift` in the sheet's colour with a
-  shadow and a soft accent halo, and the others are faded into the canvas. A card of your own
-  outside the dock can be drawn the same way with `raised(name, focused, card)`. Let go over no zone and `update` returns `DockEvent::TearOff(p)`:
-  the app decides whether that opens a window. A panel from outside the dock (a rail) can be dragged
-  in with `DockMsg::Drag(p)`: it lands where dropped (`DockEvent::Inserted(p)`) and nowhere else.
+  of them. Send each `DockMsg` to `docking.update`; double-click a title to fill the dock
+  (`DockMsg::Zoom`). Cards have no borders: they sit on the canvas (`Tone::Side`), the card in use
+  (the stack holding the one pressed last) is a `lift` in the sheet's colour with a shadow and a
+  soft accent halo, and the others are faded into the canvas. A card of your own outside the dock
+  can be drawn the same way with `raised(name, focused, card)`.
+- **Snapping a card into place.** A title dragged past 5 px lands the way a window snaps to the
+  side of a screen. Over another card, the card's diagonals cut it into four sides: the side the
+  pointer is nearest takes half of the card, and the middle third joins its panels. Within 16 px
+  of the dock's own edge the panel takes that whole side, a third of the dock; near a corner, the
+  half of the card in that corner. A highlight (`dock-preview`, in the accent) shows the room it
+  would take, glides as the pointer moves to another place, and goes with the drag; the card being
+  dragged fades where it was. Each place keeps to the panel's `max_width` and `max_height` and
+  leaves the pane that takes the rest of a split its minimum, so the highlight is where the panel
+  ends up. Let go over its own card it stays; off the dock `update` returns
+  `DockEvent::TearOff(p)`, and the app decides whether that opens a window. A panel from outside
+  the dock (a rail) is dragged in by sending `DockMsg::Drag(p)` from a `drag_source`: it lands
+  where the highlight shows (`DockEvent::Inserted(p)`) and off the dock nowhere. The places are
+  data too: `DockTree::land` and `DockTree::relocate` put a panel at a `DockPlace` (`Join`,
+  `Beside`, `Edge`, `Stay`), and `DockDrag::target` is where the drag would land now.
+- **Drop targets of your own.** `drag_area(current, aim, send)` follows a drag across itself: on
+  each move `aim(pointer, area)` says what letting go there would mean, and when that differs from
+  `current`, what the app holds, `send` hands it to the app. Its children draw the preview. It
+  hears `WidgetEvent::DragMoved`, which reaches whatever lies under the pointer while a press is
+  dragging, and again after each new view, so a target drawn with new data answers at once. To
+  know where things are, give them `.on_layout(|rect| Msg::…)`: the element reports its border
+  box once, and again whenever layout moves it; the dock gives it to its cards only while a drag is
+  on.
 
 The `examples/dashboard.rs` and `examples/todo.rs` apps are tested at both a wide and a
 phone-sized width; see their golden images in `crates/vui/tests/golden`.

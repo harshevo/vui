@@ -30,7 +30,7 @@ use std::path::PathBuf;
 use std::rc::Rc;
 
 use vui_core::theme::PILL;
-use vui_core::{Corners, CursorIcon, Fill, KeyEvent, Modifiers, Point, PointerButton, Spring, Theme};
+use vui_core::{Corners, CursorIcon, Fill, KeyEvent, Modifiers, Point, PointerButton, Rect, Spring, Theme};
 
 use crate::access::{A11y, Role};
 use crate::key::Key;

@@ -80,6 +80,20 @@ the API.
 - Licence: MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE` and `license` in every crate).
   `vui-fonts` is `(MIT OR Apache-2.0) AND OFL-1.1` for its bundled fonts.
 
+- Docking snaps a dragged card into place, as windows snap to the sides of a screen: toward a
+  side of another card it takes that half (the card's diagonals pick the side), in a card's middle
+  it joins its panels, along the dock's edge it takes a whole side, and in a corner the corner
+  card's half. A highlight in the accent shows the room it will take, glides between places, and
+  matches where the panel lands, kept to its most and to the room the pane that takes the rest is
+  promised. The dragged card fades; let go over itself it stays. `DockPlace`, `DockTarget`,
+  `DockTree::land` and `DockTree::relocate` make the places data; `DockMsg::Aim` and
+  `DockMsg::Frame` replace `DockMsg::Over`, and the five drop zones over every stack are gone.
+- `drag_area(current, aim, send)`: a drop target that follows a drag across itself and says what
+  letting go there would mean. `WidgetEvent::DragMoved` reaches what lies under the pointer while
+  a press drags, and again after a new view or layout. `.on_layout(|rect| …)` reports where an
+  element is laid out, once and whenever it moves. `drag_source` moved to its own module beside
+  `drag_area`.
+
 ### Fixed
 
 - Closing a window opened with `quit_on_close(false)` closes only it. On macOS the window is then

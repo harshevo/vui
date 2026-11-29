@@ -2,13 +2,12 @@
 
 mod accordion;
 mod dock;
+mod drag;
 mod form;
 mod splitter;
 
 pub use accordion::{accordion, disclosure};
-pub use dock::{
-    DockDrag, DockEvent, DockMsg, DockPanel, DockTree, Docking, DragSource, DragSourceWidget, MIN_PANE, Node as DockNode, SplitAxis, Zone, dock,
-    drag_source, raised,
-};
+pub use dock::{DockDrag, DockEvent, DockMsg, DockPanel, DockTarget, DockTree, Docking, MIN_PANE, Node as DockNode, Place as DockPlace, SplitAxis, Zone, dock, raised};
+pub use drag::{DragArea, DragAreaWidget, DragSource, DragSourceWidget, drag_area, drag_source};
 pub use form::{Control, field, setting};
 pub use splitter::{Splitter, SplitterWidget, splitter};

@@ -108,6 +108,12 @@ pub enum WidgetEvent<'a> {
     Input(&'a Event),
     /// The pointer entered or left it.
     HoverChanged(bool),
+    /// Something another element is dragging (see [`EventCx::start_drag`]) is over it: where the
+    /// pointer is, in window coordinates. Sent on every move of the drag, and again after each new
+    /// view or layout (a drop target appearing under a still pointer, or drawn with new data), from
+    /// the innermost element under the pointer outward until one uses it. A drop target that cares where on it something is dropped
+    /// answers it; the rest can ignore it.
+    DragMoved(Point),
     /// Focus arrived or left. `visible` is true when it came by keyboard, which is when a focus ring
     /// is wanted. `by` is what moved it, on the element losing focus as well as the one gaining it.
     FocusChanged { focused: bool, visible: bool, by: FocusBy },
