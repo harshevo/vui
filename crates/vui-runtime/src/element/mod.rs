@@ -212,6 +212,9 @@ pub struct Base<M> {
     pub(crate) elastic: Option<vui_core::Edge>,
     /// Its height springs to its content's when that changes.
     pub(crate) ease_height: bool,
+    /// The names it glides by: from where it was last drawn under any of them, to where layout puts
+    /// it now. None if it does not glide; empty if it glides by its key.
+    pub(crate) glide: Option<Vec<Key>>,
 }
 
 impl<M> Default for Base<M> {
@@ -228,6 +231,7 @@ impl<M> Default for Base<M> {
             disappear: false,
             elastic: None,
             ease_height: false,
+            glide: None,
         }
     }
 }
@@ -297,8 +301,8 @@ impl<M: 'static> Element<M> {
 
     fn map_rc<N: 'static>(self, f: &Rc<dyn Fn(M) -> N>) -> Element<N> {
         let Element { base, widget, children, lazy } = self;
-        let Base { style, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height } = base;
-        let base = Base { style, rules, decor, input: input.map(f), a11y, key, transition, appear, disappear, elastic, ease_height };
+        let Base { style, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height, glide } = base;
+        let base = Base { style, rules, decor, input: input.map(f), a11y, key, transition, appear, disappear, elastic, ease_height, glide };
         let widget: Box<dyn Erased<N>> = Box::new(Mapped { inner: widget, f: f.clone() });
         let lazy = lazy.map(|l| l.map(f));
         Element { base, widget, children: children.into_iter().map(|c| c.map_rc(f)).collect(), lazy }

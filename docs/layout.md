@@ -237,12 +237,19 @@ You often don't need a breakpoint at all.
   that takes the rest of a split all count. A drag from something that goes away as the panel
   lands, such as a side column, gives the room the dock gains in `DockDrag::room` (the dock's edge
   it grows at, and by how much), and the highlight counts that too. Let go over its own card it
-  stays; off the dock `update` returns
-  `DockEvent::TearOff(p)`, and the app decides whether that opens a window. A panel from outside
-  the dock (a rail) is dragged in by sending `DockMsg::Drag(p)` from a `drag_source`: it lands
-  where the highlight shows (`DockEvent::Inserted(p)`) and off the dock nowhere. The places are
-  data too: `DockTree::land` and `DockTree::relocate` put a panel at a `DockPlace` (`Join`,
-  `Beside`, `Edge`, `Stay`), and `DockDrag::target` is where the drag would land now.
+  stays; off the dock `update` returns `DockEvent::TearOff(p)`, and the app decides whether that
+  opens a window. A panel from outside the dock (a rail) is dragged in by sending
+  `DockMsg::Drag(p)` from a `drag_source`: it lands where the highlight shows
+  (`DockEvent::Inserted(p)`) and off the dock nowhere. The places are data too: `DockTree::land`
+  and `DockTree::relocate` put a panel at a `DockPlace` (`Join`, `Beside`, `Edge`, `Stay`), and
+  `DockDrag::target` is where the drag would land now.
+- **Cards glide.** Whenever the tree changes (a drop, a close, a reset, a card filling the dock and
+  back), the cards move the way windows do on a tiling desktop: each glides from where it was to
+  its new place, the one let go whole again at once and drawn over the ones it crosses; a card new
+  to the dock pops in, and one closed pops out while the others glide into its room. Each card
+  glides by the names of all its panels (`card-{title}`, with
+  [`.glide_as`](styling.md#gliding-tiles)), so a panel that leaves a card or joins one starts from
+  the nearest place it was drawn. Resizing a split by its edge, or the window, moves them at once.
 - **Drop targets of your own.** `drag_area(current, aim, send)` follows a drag across itself: on
   each move `aim(pointer, area)` says what letting go there would mean, and when that differs from
   `current`, what the app holds, `send` hands it to the app. Its children draw the preview. It

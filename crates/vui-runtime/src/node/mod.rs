@@ -7,7 +7,7 @@
 use std::any::Any;
 use std::collections::HashMap;
 
-use vui_core::{Color, Insets, Palette, Point, Rect, Spring, SpringValue, Vec2, pt, rect, vec2};
+use vui_core::{Color, Insets, Palette, Point, Rect, Size, Spring, SpringValue, Vec2, pt, rect, vec2};
 
 use crate::access::{A11y, Role};
 use crate::element::{Base, Decor, Element, Input, Lazy};
@@ -80,6 +80,12 @@ pub(crate) struct Anim {
     pub transform: Option<[SpringValue; 5]>,
     /// Seconds the keyframes have run.
     pub motion: f32,
+    /// While an element glides to where layout put it (`glide`): how far its x, y, width and height
+    /// are drawn from there, each running down to nothing.
+    pub glide: Option<[SpringValue; 4]>,
+    /// How far the glide set out to carry it: of elements gliding at once, the one going farthest is
+    /// drawn over the others.
+    pub glide_reach: f32,
 }
 
 impl Anim {
@@ -98,6 +104,8 @@ impl Anim {
             fill: None,
             transform: None,
             motion: 0.0,
+            glide: None,
+            glide_reach: 0.0,
         }
     }
 
@@ -114,6 +122,54 @@ impl Anim {
 
 /// Points an appearing element starts below its place.
 pub(crate) const RISE: f32 = 8.0;
+
+/// How large an element that glides is when it pops in, as a share of its size.
+pub(crate) const POP: f32 = 0.9;
+
+/// A spring for how far a gliding element is drawn from where it is laid out, from `from` points
+/// with `velocity`, running down to nothing. Closer than half a point and slower than a few points a
+/// second, it is there: what is left cannot be seen, and it stops laying out what it holds.
+pub(crate) fn glide(from: f32, velocity: f32) -> SpringValue {
+    let mut s = SpringValue::new(from, Spring::TILE);
+    s.rest_delta = 0.5;
+    s.rest_velocity = 5.0;
+    s.set_velocity(velocity);
+    s.set_target(0.0);
+    s
+}
+
+/// Where an element that glides was last drawn, and how fast its edges were moving then (x, y,
+/// width and height, in points a second).
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub(crate) struct Seen {
+    pub rect: Rect,
+    pub velocity: [f32; 4],
+}
+
+/// What arranging the tree needs and finds out along the way.
+pub(crate) struct Arrange<'a> {
+    /// For laying out what a gliding element holds at the size it is drawn at.
+    pub env: &'a mut Env,
+    /// Where each name that glides was drawn last, when a new view has just been laid out: an
+    /// element that glides starts from there. None otherwise.
+    pub seen: Option<&'a HashMap<Key, Seen>>,
+    /// Elements that glide and show up afresh pop in: others that glide were on screen already.
+    pub pop: bool,
+    /// Inside an element that is gliding, which carries what is in it.
+    pub inside: bool,
+    /// A glide or a pop began: frames are needed.
+    pub began: bool,
+    /// What a gliding element holds is back at the size it is laid out at, before layout could see
+    /// it: lay the tree out again, so its rules match that size.
+    pub relayout: bool,
+    /// Where each name that glides is drawn now.
+    pub drawn: HashMap<Key, Seen>,
+}
+
+/// How far apart two boxes are, edge by edge.
+fn apart(a: Rect, b: Rect) -> f32 {
+    (a.x - b.x).abs() + (a.y - b.y).abs() + (a.w - b.w).abs() + (a.h - b.h).abs()
+}
 
 /// A spring for how far an elastic element has slid out, from `from` toward `to`. It settles finer
 /// than a length does, since a share of a wide panel is many points.
@@ -275,6 +331,13 @@ pub(crate) struct Node<M: 'static> {
     pub eased: Option<(f32, f32)>,
     /// The border box last reported to `on_layout`, if it has a handler.
     pub placed: Option<Rect>,
+    /// The names it glides by (`glide`); empty if it does not.
+    pub glide: Vec<Key>,
+    /// Where layout put it, in window coordinates, as of the last arrange: `rect` but for a glide.
+    pub laid: Rect,
+    /// The size what it holds was last laid out at for a glide, while that is not the size layout
+    /// gave it.
+    pub sized: Option<Size>,
 }
 
 impl<M: 'static> LayoutNode<Env> for Node<M> {
@@ -286,7 +349,7 @@ impl<M: 'static> LayoutNode<Env> for Node<M> {
         &mut self.children
     }
 
-    fn measure(&mut self, cx: &mut Env, known: Pair<Option<f32>>, avail: Pair<Avail>) -> vui_core::Size {
+    fn measure(&mut self, cx: &mut Env, known: Pair<Option<f32>>, avail: Pair<Avail>) -> Size {
         self.widget.measure(&mut *self.state, cx, known, avail)
     }
 
@@ -373,9 +436,9 @@ impl<M: 'static> Node<M> {
             return;
         }
         match &self.input.layout {
-            Some(h) if self.placed != Some(self.rect) => {
-                self.placed = Some(self.rect);
-                out.push(h(self.rect));
+            Some(h) if self.placed != Some(self.laid) => {
+                self.placed = Some(self.laid);
+                out.push(h(self.laid));
             }
             Some(_) => {}
             None => self.placed = None,
@@ -420,17 +483,40 @@ impl<M: 'static> Node<M> {
     }
 
     /// Turns the positions layout left behind (relative to each parent) into window coordinates, and
-    /// works out what each node is clipped to and how far scroll containers can scroll. Returns true
-    /// if a scroll container started gliding to keep up with its content.
-    pub fn arrange(&mut self, origin: Point, clip: Option<Rect>) -> bool {
+    /// works out what each node is clipped to and how far scroll containers can scroll. An element
+    /// that glides is drawn where its glide has got to, with what it holds laid out at that size.
+    /// Returns true if a scroll container started gliding to keep up with its content.
+    pub fn arrange(&mut self, origin: Point, clip: Option<Rect>, cx: &mut Arrange) -> bool {
         if self.eff.hidden {
             self.collapse();
             return false;
         }
         let mut glide = false;
+        let gliding = !self.glide.is_empty() && !self.leaving;
+        if gliding {
+            // Decided before the rise is read: a pop takes the place of a rise.
+            self.aim_glide(origin, cx);
+        }
         let rise = self.anim.rise.as_ref().map_or(0.0, SpringValue::value);
         let at = pt(origin.x + self.layout.origin.x, origin.y + self.layout.origin.y + rise);
-        self.rect = Rect::from_origin_size(at, self.layout.size);
+        self.laid = Rect::from_origin_size(at, self.layout.size);
+        self.rect = match &self.anim.glide {
+            Some(off) => {
+                let [x, y, w, h] = off.each_ref().map(SpringValue::value);
+                rect(at.x + x, at.y + y, (self.layout.size.w + w).max(0.0), (self.layout.size.h + h).max(0.0))
+            }
+            None => self.laid,
+        };
+        let laid_out = self.layout;
+        if self.rect.size() != self.laid.size() || self.sized.is_some() {
+            self.lay_out_at(self.rect.size(), cx);
+        }
+        if gliding {
+            let velocity = self.anim.glide.as_ref().map_or([0.0; 4], |off| off.each_ref().map(SpringValue::velocity));
+            for name in &self.glide {
+                cx.drawn.insert(name.clone(), Seen { rect: self.rect, velocity });
+            }
+        }
         self.clip = clip;
         if self.eff.overflow == Overflow::Scroll {
             let (c, s) = (self.layout.content, self.layout.size);
@@ -438,6 +524,8 @@ impl<M: 'static> Node<M> {
         } else if self.scroll.max != Vec2::ZERO {
             self.scroll.set_max(Vec2::ZERO, Vec2::ZERO, false);
         }
+        // Layout keeps seeing the size it gave the element, whatever it is drawn at.
+        self.layout = laid_out;
         let child_clip = if self.eff.overflow == Overflow::Visible {
             clip
         } else {
@@ -449,21 +537,99 @@ impl<M: 'static> Node<M> {
         };
         let off = self.scroll.offset();
         let base = pt(self.rect.x - off.x, self.rect.y - off.y);
+        let inside = cx.inside;
+        cx.inside |= self.anim.glide.is_some();
         for child in &mut self.children {
             if child.eff.position == Position::Fixed {
                 // Placed against the window, whatever it sits in.
-                glide |= child.arrange(Point::ZERO, None);
+                glide |= child.arrange(Point::ZERO, None, cx);
                 continue;
             }
             // A floating element is above everything, so nothing it sits in cuts it off.
-            glide |= child.arrange(base, if child.eff.float { None } else { child_clip });
+            glide |= child.arrange(base, if child.eff.float { None } else { child_clip }, cx);
         }
+        cx.inside = inside;
         glide
+    }
+
+    /// True if anything in the subtree that glides was drawn last under one of its names.
+    pub(crate) fn sees_any(&self, seen: &HashMap<Key, Seen>) -> bool {
+        if self.eff.hidden || self.leaving {
+            return false;
+        }
+        self.glide.iter().any(|name| seen.contains_key(name)) || self.children.iter().any(|c| c.sees_any(seen))
+    }
+
+    /// For an element that glides, after a new view: starts it gliding from where it was drawn last
+    /// under any of its names, the nearest, toward where layout has put it; or pops it in if it was
+    /// on screen under none of them. Inside an element that is gliding it does not glide: it moves
+    /// with what holds it.
+    fn aim_glide(&mut self, origin: Point, cx: &mut Arrange) {
+        if cx.inside {
+            self.anim.glide = None;
+            return;
+        }
+        let Some(seen) = cx.seen else { return };
+        let laid = Rect::from_origin_size(pt(origin.x + self.layout.origin.x, origin.y + self.layout.origin.y), self.layout.size);
+        let from = self.glide.iter().filter_map(|name| seen.get(name)).min_by(|a, b| apart(a.rect, laid).total_cmp(&apart(b.rect, laid)));
+        match from {
+            Some(from) => {
+                let off = [from.rect.x - laid.x, from.rect.y - laid.y, from.rect.w - laid.w, from.rect.h - laid.h];
+                let springs = std::array::from_fn(|i| glide(off[i], from.velocity[i]));
+                let moving = springs.iter().any(|s: &SpringValue| !s.is_settled());
+                self.anim.glide = moving.then_some(springs);
+                self.anim.glide_reach = off[0].hypot(off[1]);
+                cx.began |= moving;
+            }
+            None if cx.pop => {
+                // Grows from a little smaller as it fades in, as a window opens on a tiling desktop.
+                let to = self.decor.transform.values();
+                self.anim.transform = Some(std::array::from_fn(|i| {
+                    let mut s = SpringValue::new(if i < 2 { to[i] * POP } else { to[i] }, Spring::TILE);
+                    s.set_target(to[i]);
+                    s
+                }));
+                self.anim.opacity = SpringValue::new(0.0, Spring::SMOOTH);
+                self.anim.opacity.set_target(self.decor.opacity);
+                self.anim.rise = None;
+                self.anim.glide = None;
+                cx.began = true;
+            }
+            None => self.anim.glide = None,
+        }
+    }
+
+    /// Lays out what the element holds as if it were `size`, as it is drawn on its way to where
+    /// layout put it, past the least and most it may be. Back at the size layout gave it, the tree is
+    /// laid out again for its rules to match.
+    fn lay_out_at(&mut self, size: Size, cx: &mut Arrange) {
+        let style = self.eff;
+        self.eff.min_width = Len::Auto;
+        self.eff.min_height = Len::Auto;
+        self.eff.max_width = Len::Auto;
+        self.eff.max_height = Len::Auto;
+        let known = Pair::new(Some(size.w), Some(size.h));
+        let input = LayoutInput { known, parent: known, avail: Pair::new(Avail::Definite(size.w), Avail::Definite(size.h)), mode: Mode::Place };
+        let out = compute(self, cx.env, input);
+        self.eff = style;
+        // What it holds is placed for this size, whether just now or by the same question before.
+        (self.layout.size, self.layout.content, self.layout.baseline) = (out.size, out.content, out.baseline);
+        if size == self.laid.size() {
+            self.sized = None;
+            cx.relayout = true;
+        } else {
+            self.sized = Some(size);
+        }
     }
 
     fn collapse(&mut self) {
         self.rect = Rect::ZERO;
+        self.laid = Rect::ZERO;
         self.clip = Some(Rect::ZERO);
+        self.anim.glide = None;
+        if self.sized.take().is_some() {
+            self.cache.clear();
+        }
         for child in &mut self.children {
             child.collapse();
         }

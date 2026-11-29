@@ -22,7 +22,7 @@ importance. Each item says what exists today.
 | Text | shaping, wrapping, ellipsis, fallback for every script, custom fonts, a full editor with IME, undo and the clipboard |
 | Icons | 157 line icons, four weights, `icon!` for your own |
 | Data | charts (line, step, area, grouped and stacked bars, volume, scatter, candles), pies and donuts, bar lists, sparklines, force-directed graphs |
-| Motion and effects | springs, transitions, appear animations, transforms (scale, rotate, translate) drawn as layers, elastic panels bent by their motion as they spring in and out, built-in control motion, glow, shimmer; a shading pass for gradients (linear, radial, conic, borders), aurora, border beam, spotlight and grain |
+| Motion and effects | springs, transitions, appear animations, transforms (scale, rotate, translate) drawn as layers, elastic panels bent by their motion as they spring in and out, tiles that glide to new places and pop in and out, built-in control motion, glow, shimmer; a shading pass for gradients (linear, radial, conic, borders), aurora, border beam, spotlight and grain |
 | Theming | light, dark and island themes; every colour, radius, type size and spring is data |
 | Platform | Windows and Linux (winit): windows, overlays, input method, clipboard, cursors, vsync frames, the CPU fallback. macOS: windows, overlays, input method, clipboard, cursors, file drops, display-link frames, a thread-safe `Proxy`, app menus and shortcuts, open and save sheets, notifications with action buttons (`UNUserNotificationCenter`), a menu-bar item, full screen, Reduce Motion and Increase Contrast |
 | Testing | `TestUi` for input and time; golden images on the GPU or CPU; accessibility-tree assertions |
@@ -73,8 +73,8 @@ and runs headless tests; it is checked live on macOS through the same winit code
 
 **Today.** Grids with pixel, `fr`, auto and filling columns, spans and auto rows; container queries
 with `.when_container`; a dock whose cards snap into halves, sides and corners with a highlight of
-exactly where they land, and drop targets of your own (`drag_area`, `on_layout`). See
-[Layout](layout.md#grids). **Next:**
+exactly where they land, and glide there, and drop targets of your own (`drag_area`,
+`on_layout`). See [Layout](layout.md#grids). **Next:**
 
 - **Grid areas and row spans.** Named areas and cells taller than one row.
 - **Right-to-left.** Mirrored layout and RTL text direction for Arabic and Hebrew. Shaping
@@ -92,13 +92,16 @@ drawer and sheet, hover card, stepper, toolbar and carousel; see [Widgets](widge
 ### 6. Motion and preferences
 
 **Today.** Transforms: `.scale`, `.rotate` and `.translate`, sprung with `.animated()`, drawn as
-layers on both renderers. Exit animations with `.disappear()`, keyframes with `.animate()`, and
-panels that spring in and out across a side, bent as they move, with `.elastic(edge)`.
-See [Styling](styling.md#transforms). Reduce Motion and Increase Contrast are followed, and text
-scales with `text_scale`; see [Accessibility](accessibility.md#system-settings). **Next:**
+layers on both renderers. Exit animations with `.disappear()`, keyframes with `.animate()`,
+panels that spring in and out across a side, bent as they move, with `.elastic(edge)`, and tiles
+that glide to their new places, pop in and pop out with `.glide()`, also by name between two
+places in the tree (`.glide_as`). See [Styling](styling.md#transforms). Reduce Motion and
+Increase Contrast are followed, and text scales with `text_scale`; see
+[Accessibility](accessibility.md#system-settings). **Next:**
 
-- **Shared-element transitions.** An element that moves between two places in the tree, such as a
-  thumbnail opening into a detail view, flies between them.
+- **Shared-element transitions between two looks.** A thumbnail opening into a detail view: it
+  glides by name today, but the two are drawn as one; the small one should fade into the large as
+  it flies.
 
 ### 7. Platform features
 

@@ -94,6 +94,8 @@ impl<M: 'static> Ui<M> {
         if let Some(root) = self.root.as_mut() {
             root.tick(dt, &mut ts);
         }
+        core.exits.retain_mut(|n| !n.tick_out(dt, &mut ts));
+        ts.paint |= !core.exits.is_empty();
         let (moving, wake, layout, arrange, painted) = (ts.moving, ts.wake, ts.layout, ts.arrange, ts.paint);
         let sent: Vec<M> = ts.sent.into_iter().filter_map(|m| m.downcast::<M>().ok().map(|m| *m)).collect();
         core.animating = moving;

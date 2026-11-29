@@ -63,31 +63,49 @@ impl Look {
     }
 }
 
-/// Paints the tree, then the floating elements above it in the order they come, each with what
-/// floats inside it above that.
-pub(crate) fn paint<M: 'static>(root: &Node<M>, scene: &mut Scene, pe: &PaintEnv, inherited: f32) {
-    let mut floats = Vec::new();
-    paint_node(root, scene, pe, inherited, &mut floats);
-    while !floats.is_empty() {
-        let mut above = Vec::new();
-        for (node, alpha) in floats {
-            paint_node(node, scene, pe, alpha, &mut above);
+/// What is drawn after the rest of the tree, each with the opacity it inherits.
+struct Later<'a, M: 'static> {
+    /// Floating elements: above everything, in the order they come.
+    floats: Vec<(&'a Node<M>, f32)>,
+    /// Elements gliding to new places: over the ones they cross, below what floats.
+    glides: Vec<(&'a Node<M>, f32)>,
+}
+
+/// Paints the tree; then what has left it popping out where it was (`exits`); then what is gliding
+/// to a new place, the one going farthest last, so it passes over the others; then the floating
+/// elements above it all in the order they come, each with what floats inside it above that.
+pub(crate) fn paint<M: 'static>(root: &Node<M>, exits: &[Node<M>], scene: &mut Scene, pe: &PaintEnv, inherited: f32) {
+    let mut later = Later { floats: Vec::new(), glides: Vec::new() };
+    paint_node(root, scene, pe, inherited, &mut later, false);
+    for node in exits {
+        paint_node(node, scene, pe, inherited, &mut later, true);
+    }
+    loop {
+        let mut glides = std::mem::take(&mut later.glides);
+        glides.sort_by(|a, b| a.0.anim.glide_reach.total_cmp(&b.0.anim.glide_reach));
+        for (node, alpha) in glides {
+            paint_node(node, scene, pe, alpha, &mut later, true);
         }
-        floats = above;
+        let floats = std::mem::take(&mut later.floats);
+        if floats.is_empty() {
+            break;
+        }
+        for (node, alpha) in floats {
+            paint_node(node, scene, pe, alpha, &mut later, false);
+        }
     }
 }
 
 /// Room around a transformed element's box that its layer keeps, for its shadow and focus ring.
 const LAYER_MARGIN: f32 = 40.0;
 
-fn paint_node<'a, M: 'static>(
-    node: &'a Node<M>,
-    scene: &mut Scene,
-    pe: &PaintEnv,
-    inherited: f32,
-    floats: &mut Vec<(&'a Node<M>, f32)>,
-) {
+/// Paints a node and what is in it; one that is gliding waits for the rest of the tree, unless `now`.
+fn paint_node<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv, inherited: f32, later: &mut Later<'a, M>, now: bool) {
     if node.eff.hidden {
+        return;
+    }
+    if node.anim.glide.is_some() && !now {
+        later.glides.push((node, inherited));
         return;
     }
     let transform = node.transform();
@@ -97,12 +115,12 @@ fn paint_node<'a, M: 'static>(
         return;
     }
     if transform.is_identity() && sliding.is_none() {
-        return paint_box(node, scene, pe, inherited, floats);
+        return paint_box(node, scene, pe, inherited, later);
     }
     // Drawn into a layer of its own and laid over the frame transformed. What floats inside it is
     // drawn later, above everything, and does not follow.
     let start = scene.commands.len();
-    paint_box(node, scene, pe, inherited, floats);
+    paint_box(node, scene, pe, inherited, later);
     let commands = scene.commands.split_off(start);
     if !commands.is_empty() {
         let rect = node.rect.snap(pe.env.scale);
@@ -129,13 +147,7 @@ fn extent<M: 'static>(node: &Node<M>) -> Rect {
     r
 }
 
-fn paint_box<'a, M: 'static>(
-    node: &'a Node<M>,
-    scene: &mut Scene,
-    pe: &PaintEnv,
-    inherited: f32,
-    floats: &mut Vec<(&'a Node<M>, f32)>,
-) {
+fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv, inherited: f32, later: &mut Later<'a, M>) {
     let env = pe.env;
     let theme = &*env.theme;
     let palette = &theme.palette;
@@ -240,9 +252,9 @@ fn paint_box<'a, M: 'static>(
     }
     for child in &node.children {
         if child.eff.float {
-            floats.push((child, alpha));
+            later.floats.push((child, alpha));
         } else {
-            paint_node(child, scene, pe, alpha, floats);
+            paint_node(child, scene, pe, alpha, later, false);
         }
     }
     if !on_screen {

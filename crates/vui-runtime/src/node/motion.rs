@@ -17,6 +17,7 @@ impl<M: 'static> Node<M> {
             || a.slide.is_some()
             || a.fill.is_some()
             || a.transform.is_some()
+            || a.glide.is_some()
             || self.decor.motion.as_ref().is_some_and(|k| !k.finished(a.motion))
             || self.widget.animating(&*self.state)
             || self.children.iter().any(Node::animating)
@@ -67,6 +68,23 @@ impl<M: 'static> Node<M> {
             if rise.is_settled() && !self.leaving {
                 self.anim.rise = None;
                 ts.arrange = true;
+            }
+        }
+
+        if let Some(off) = self.anim.glide.as_mut() {
+            let mut moved = false;
+            for s in off.iter_mut() {
+                moved |= advance(s, dt, ts);
+            }
+            ts.arrange |= moved;
+            if off.iter().all(SpringValue::is_settled) {
+                self.anim.glide = None;
+                ts.arrange = true;
+                // What it holds was laid out at the sizes it was drawn at: lay it out again where it
+                // has landed, so that its rules match its size there too.
+                if self.sized.take().is_some() {
+                    layout = true;
+                }
             }
         }
 

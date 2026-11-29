@@ -11,7 +11,8 @@ impl<M: 'static> Node<M> {
             children = lazy.children(range.clone());
             (lazy, range)
         });
-        let Base { style: asked, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height } = base;
+        let Base { style: asked, rules, decor, input, a11y, key, transition, appear, disappear, elastic, ease_height, glide } = base;
+        let glide = glides_by(glide, key.as_ref());
         let style = responsive::resolve(asked, &rules, env.window);
         let opacity = decor.opacity;
         let state = widget.create_state();
@@ -51,12 +52,15 @@ impl<M: 'static> Node<M> {
             ease: ease_height,
             eased: None,
             placed: None,
+            glide,
+            laid: Rect::ZERO,
+            sized: None,
         }
     }
 
     /// Brings the node in line with a new element for the same place in the tree and says how much
-    /// has to be redone.
-    pub fn update(&mut self, el: Element<M>, ids: &mut Ids, env: &Env) -> Dirty {
+    /// has to be redone. Elements that glide and are no longer in the view go to `exits`.
+    pub fn update(&mut self, el: Element<M>, ids: &mut Ids, env: &Env, exits: &mut Vec<Node<M>>) -> Dirty {
         let Element { base, widget, mut children, lazy } = el;
         // A virtual list rebuilds the rows it has built, from the new view's rows.
         self.lazy = lazy.map(|lazy| {
@@ -64,7 +68,8 @@ impl<M: 'static> Node<M> {
             children = lazy.children(shown.clone());
             (lazy, shown)
         });
-        let Base { style: asked, rules, decor, input, a11y, key: _, transition, appear: _, disappear, elastic, ease_height } = base;
+        let Base { style: asked, rules, decor, input, a11y, key: _, transition, appear: _, disappear, elastic, ease_height, glide } = base;
+        self.glide = glides_by(glide, self.key.as_ref());
         self.disappear = disappear;
         self.elastic = elastic;
         if !ease_height {
@@ -93,7 +98,7 @@ impl<M: 'static> Node<M> {
         self.input = input;
         self.a11y = a11y;
 
-        dirty = dirty.max(reconcile(&mut self.children, children, ids, env));
+        dirty = dirty.max(reconcile(&mut self.children, children, ids, env, exits));
         // A child on its way out no longer counts towards a height that follows its content.
         if self.ease && self.children.iter().any(|c| c.leaving) {
             dirty = Dirty::Layout;
@@ -146,6 +151,11 @@ impl<M: 'static> Node<M> {
     /// been laid out at a `window` this wide, clearing the layout of whatever changed and of its
     /// ancestors. Says whether anything changed, in which case the tree needs laying out again.
     pub fn respond_rooms(&mut self, window: f32) -> bool {
+        // What a gliding element holds is laid out at the sizes it is drawn at on the way: its rules
+        // stay as they were until it lands, and match its size there then.
+        if self.anim.glide.is_some() || self.sized.is_some() {
+            return false;
+        }
         let room = (self.layout.size.w - self.eff.padding.horizontal()).max(0.0);
         let mut changed = false;
         for child in &mut self.children {
@@ -176,7 +186,8 @@ impl<M: 'static> Node<M> {
             let view = (self.layout.size.h - self.eff.padding.vertical()).max(0.0);
             if let Some(range) = lazy.wanted(shown, self.scroll.y.value(), view) {
                 let children = lazy.children(range.clone());
-                reconcile(&mut self.children, children, ids, env);
+                // Rows scrolled out of view are simply gone.
+                reconcile(&mut self.children, children, ids, env, &mut Vec::new());
                 self.lazy.as_mut().expect("checked above").1 = range;
                 changed = true;
             }
@@ -238,10 +249,20 @@ impl<M: 'static> Node<M> {
     }
 }
 
+/// The names an element glides by: the ones it was given, or its key.
+fn glides_by(glide: Option<Vec<Key>>, key: Option<&Key>) -> Vec<Key> {
+    match glide {
+        Some(names) if names.is_empty() => key.cloned().into_iter().collect(),
+        Some(names) => names,
+        None => Vec::new(),
+    }
+}
+
 /// Matches new child elements to the nodes already there: by key when they have one, else by position
 /// and widget type. Matches keep their state; the rest are built fresh, and nodes nobody claimed are
-/// dropped, or, if they `disappear`, kept where they were while they fade out.
-pub(crate) fn reconcile<M: 'static>(old: &mut Vec<Node<M>>, new: Vec<Element<M>>, ids: &mut Ids, env: &Env) -> Dirty {
+/// dropped, or, if they `disappear`, kept where they were while they fade out. Elements that glide
+/// among the dropped go to `exits`, to pop out where they were.
+pub(crate) fn reconcile<M: 'static>(old: &mut Vec<Node<M>>, new: Vec<Element<M>>, ids: &mut Ids, env: &Env, exits: &mut Vec<Node<M>>) -> Dirty {
     let before: Vec<NodeId> = old.iter().map(|n| n.id).collect();
     // Nodes already leaving go after the rest, so positions count only the ones still in the view;
     // they can be matched by key alone, which brings them back.
@@ -267,7 +288,7 @@ pub(crate) fn reconcile<M: 'static>(old: &mut Vec<Node<M>>, new: Vec<Element<M>>
                     node.revive();
                     dirty = Dirty::Layout;
                 }
-                dirty = dirty.max(node.update(el, ids, env));
+                dirty = dirty.max(node.update(el, ids, env, exits));
                 out.push(node);
             }
             None => {
@@ -286,6 +307,7 @@ pub(crate) fn reconcile<M: 'static>(old: &mut Vec<Node<M>>, new: Vec<Element<M>>
             }
             ghosts.push((place, node));
         } else {
+            node.exits(exits);
             dirty = Dirty::Layout;
         }
     }

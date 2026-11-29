@@ -63,6 +63,9 @@ impl Spring {
     pub const ELASTIC: Spring = Spring::new(140.0, 14.0, 1.0);
     /// The same panel going away: gone in about a third of a second, with no bounce to come back with.
     pub const ELASTIC_AWAY: Spring = Spring::new(260.0, 28.0, 1.0);
+    /// Tiles finding their new places, as windows do in a tiling window manager: most of the way in
+    /// a quarter of a second, a few hundredths past the mark, settled by about half a second.
+    pub const TILE: Spring = Spring::new(200.0, 21.0, 1.0);
 
     pub const fn new(stiffness: f32, damping: f32, mass: f32) -> Spring {
         Spring { stiffness, damping, mass }

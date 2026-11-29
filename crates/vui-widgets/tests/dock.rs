@@ -410,3 +410,27 @@ fn wherever_a_card_is_let_go_it_lands_exactly_where_the_highlight_was() {
     }
     assert!(checked > 80, "only {checked} drops moved a card");
 }
+
+/// Let go, a card glides from where it was into its new tile, as a window does on a tiling
+/// desktop, and the cards it moves glide out of its way; they all arrive where the highlight said.
+#[test]
+fn a_card_let_go_glides_into_its_tile_and_the_others_make_room() {
+    let mut t = wide();
+    let (ticket, watch) = (t.rect("card-ticket"), t.rect("card-watch"));
+    let from = t.center("tab-ticket");
+    t.press(from);
+    t.move_to(Point { x: from.x - 20.0, y: from.y + 10.0 });
+    // Along the dock's left edge: the whole left side.
+    let at = Point { x: watch.x + 4.0, y: watch.y + watch.h / 2.0 };
+    t.move_to(at);
+    t.settle();
+    let shown = t.rect("dock-preview");
+    t.release(at);
+    assert!(near(t.rect("card-ticket"), ticket) && near(t.rect("card-watch"), watch), "drawn where they were when let go");
+    t.advance(1.0 / 30.0);
+    let (moving, making_room) = (t.rect("card-ticket"), t.rect("card-watch"));
+    assert!(moving.x < ticket.x - 1.0 && moving.x > shown.x + 1.0, "the ticket on its way left: {moving:?}");
+    assert!(making_room.x > watch.x + 1.0, "the watchlist moving out of its way: {making_room:?}");
+    t.settle();
+    assert!(near(t.rect("card-ticket"), shown), "landed where the highlight was");
+}

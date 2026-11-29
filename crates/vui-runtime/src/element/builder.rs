@@ -212,6 +212,34 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Glides to where layout puts it, as a window glides into its new tile: when the view changes
+    /// and the element is laid out somewhere else, it is drawn from where it was and springs there
+    /// on [`Spring::TILE`], moving and resizing, with what is inside laid out at the size it is drawn
+    /// at on the way. Its neighbours take their new places at once, so they glide too if they are
+    /// marked. It goes by its key; [`glide_as`](Builder::glide_as) names it otherwise.
+    ///
+    /// Only a new view starts a glide. Moving with the window as it resizes, with the pointer while a
+    /// press is held (a splitter dragged), or with a size that is itself springing, it is drawn where
+    /// it is laid out. It is hit where it is drawn, and [`on_layout`](Builder::on_layout) hears
+    /// where it is laid out. An element that glides inside another that glides moves with it.
+    ///
+    /// An element marked to glide that shows up afresh, while others that glide were already on
+    /// screen, pops in: it grows from a little smaller as it fades in.
+    fn glide(mut self) -> Self {
+        self.base_mut().glide = Some(Vec::new());
+        self
+    }
+
+    /// Glides by `names` (see [`glide`](Builder::glide)): it starts from where an element was last
+    /// drawn under any of them, the nearest if there are several, so an element that the next view
+    /// builds somewhere else (another parent, another key) still glides from where it was. A card
+    /// that holds several panels goes by all their names: whichever of them was drawn alone before
+    /// it was joined, the card glides from the nearest.
+    fn glide_as<K: Into<Key>>(mut self, names: impl IntoIterator<Item = K>) -> Self {
+        self.base_mut().glide = Some(names.into_iter().map(Into::into).collect());
+        self
+    }
+
     /// Sent when the element is clicked: pressed and released while over it.
     fn on_click(self, message: M) -> Self
     where

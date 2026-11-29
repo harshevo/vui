@@ -32,7 +32,7 @@ use crate::effects::{Clipboard, Effect, MemoryClipboard};
 use crate::element::{Click, IntoElement};
 use crate::key::{Key, NodeId};
 use crate::layout::{layout_root, place_fixed};
-use crate::node::{Ids, Node, TickState, chain, node_at, node_at_mut, path_of};
+use crate::node::{Arrange, Ids, Node, Seen, TickState, chain, node_at, node_at_mut, path_of};
 use crate::paint::{PaintEnv, paint};
 use crate::style::{Axis, Overflow, Position};
 use crate::widget::{Env, EventCx, Focus, FocusBy, Output, WidgetEvent};
@@ -88,6 +88,13 @@ pub(crate) struct Core<M: 'static> {
     /// The layout or the view changed: under a drag, what is under the pointer hears where it is
     /// again, since it may now be a drop target that answers differently.
     aim: bool,
+    /// A new view changed the layout: elements that glide start from where they were drawn last.
+    glide_check: bool,
+    /// Where each name that glides was drawn last, and the window size it was drawn in.
+    seen: HashMap<Key, Seen>,
+    seen_in: Size,
+    /// Elements that glided and left the view, popping out where they were last drawn.
+    exits: Vec<Node<M>>,
     wake_at: Option<f32>,
     tip: tooltip::Tip,
 }
@@ -180,6 +187,10 @@ impl<M: 'static> Ui<M> {
                 animating: false,
                 places: true,
                 aim: false,
+                glide_check: false,
+                seen: HashMap::new(),
+                seen_in: size,
+                exits: Vec::new(),
                 wake_at: None,
                 tip: tooltip::Tip::default(),
             },
@@ -444,6 +455,7 @@ impl<M: 'static> Ui<M> {
     fn ensure_layout(&mut self) -> bool {
         let Some(root) = self.root.as_mut() else { return false };
         let core = &mut self.core;
+        let laid_out = core.layout_dirty;
         if core.layout_dirty {
             // Container rules are matched against the layout they are in, so a rule that starts or
             // stops matching lays the tree out again, in the same frame. Three rounds settle any
@@ -468,9 +480,23 @@ impl<M: 'static> Ui<M> {
         if !core.arrange_dirty {
             return false;
         }
-        if root.arrange(Point::ZERO, Some(Rect::from_origin_size(Point::ZERO, core.size))) {
+        // Elements that glide start from where they were drawn, once a new view has been laid out:
+        // not as they follow the window being resized, a press being dragged (a splitter), or a
+        // size that springs by itself.
+        let check = laid_out && std::mem::take(&mut core.glide_check) && core.press.is_none() && core.seen_in == core.size && !core.env.prefs.reduce_motion;
+        let pop = check && !core.seen.is_empty() && root.sees_any(&core.seen);
+        let mut cx = Arrange { env: &mut core.env, seen: check.then_some(&core.seen), pop, inside: false, began: false, relayout: false, drawn: HashMap::new() };
+        if root.arrange(Point::ZERO, Some(Rect::from_origin_size(Point::ZERO, core.size)), &mut cx) {
             core.animating = true;
         }
+        let Arrange { began, relayout, drawn, .. } = cx;
+        core.animating |= began;
+        core.layout_dirty |= relayout;
+        // An element that left one place and is drawn at another only moved: it glides, not pops.
+        core.exits.retain(|n| !n.glide.iter().any(|name| drawn.contains_key(name)));
+        core.animating |= !core.exits.is_empty();
+        core.seen = drawn;
+        core.seen_in = core.size;
         core.arrange_dirty = false;
         core.paint_dirty = true;
         core.places = true;
@@ -526,7 +552,7 @@ impl<M: 'static> Ui<M> {
         let mut scene = Scene::new(core.size, core.env.scale).with_clear(clear);
         if let Some(root) = self.root.as_ref() {
             let pe = PaintEnv { env: &core.env, focus: core.focus, window_focused: core.window_focused, time: core.time };
-            paint(root, &mut scene, &pe, 1.0);
+            paint(root, &core.exits, &mut scene, &pe, 1.0);
             tooltip::paint(&core.tip, root, &core.env, core.size, &mut scene);
         }
         core.env.res.fonts.end_frame();

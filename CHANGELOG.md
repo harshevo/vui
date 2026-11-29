@@ -90,6 +90,16 @@ the API.
   from goes away as it lands (a side column). The dragged card fades; let go over itself it stays. `DockPlace`, `DockTarget`,
   `DockTree::land` and `DockTree::relocate` make the places data; `DockMsg::Aim` and
   `DockMsg::Frame` replace `DockMsg::Over`, and the five drop zones over every stack are gone.
+- Gliding tiles: `.glide()` moves an element to where a new view lays it out the way a window
+  moves into its tile on a tiling desktop, on the new `Spring::TILE`: drawn at first where it was,
+  it springs there, moving and resizing, with what it holds laid out at each size on the way (its
+  container rules wait until it lands). `.glide_as(names)` starts it from where an element was
+  last drawn under any of those names, the nearest, so one built in another parent or under
+  another key still glides. Beside others that glide, a new one pops in, growing from a little
+  smaller as it fades in, and one the view drops pops out where it was while the rest glide into
+  its room. Window resizes, a held press and sizes that spring by themselves move it at once;
+  tiles crossing are drawn the one going farthest on top; `.on_layout` hears where it lands. The
+  dock's cards glide, keyed `pane-{title}`, and the card let go is whole again at once.
 - `drag_area(current, aim, send)`: a drop target that follows a drag across itself and says what
   letting go there would mean. `WidgetEvent::DragMoved` reaches what lies under the pointer while
   a press drags, and again after a new view or layout. `.on_layout(|rect| …)` reports where an

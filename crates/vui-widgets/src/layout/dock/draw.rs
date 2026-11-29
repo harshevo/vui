@@ -382,10 +382,15 @@ where
         .rounded(Radius::Card)
         .overflow(Overflow::Hidden)
         .opacity(if lifted { LIFTED } else { 1.0 })
-        .transition(Spring::SNAPPY)
         .on_press_within(on(DockMsg::Used(current.clone())))
         .children((bar, column().grow(1.0).min_height(0.0).min_width(0.0).children(body)));
-    let card = raised(&shown_title, focused, card);
+    // It fades as it is lifted, and is whole again the moment it is let go, as it glides to its place.
+    let card = if lifted { card.transition(Spring::SNAPPY) } else { card };
+    // When the tree changes, the card glides from where it was to its new place, as a window glides
+    // into its tile: by the name of every panel in it, so a panel that joins it or leaves it takes
+    // the nearest of the places it was drawn at. A card new to the dock pops in.
+    // Keyed by its panel, so a card that closes is not taken for the one beside it: it pops out.
+    let card = raised(&shown_title, focused, card).key(format!("pane-{shown_title}")).glide_as(titles.iter().map(|(_, t, _)| format!("card-{t}")));
     // While a drag is on, the card says where it is, for the drag to aim at.
     let card = match &d.drag {
         Some(_) => {

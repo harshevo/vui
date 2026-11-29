@@ -51,15 +51,27 @@ impl<M: 'static> Ui<M> {
 
     pub(crate) fn set_view_inner(&mut self, el: crate::element::Element<M>) {
         let core = &mut self.core;
+        let mut exits = Vec::new();
         let dirty = match self.root.as_mut() {
-            Some(root) if root.widget.widget_type() == el.widget.widget_type() => root.update(el, &mut core.ids, &core.env),
+            Some(root) if root.widget.widget_type() == el.widget.widget_type() => root.update(el, &mut core.ids, &core.env, &mut exits),
             _ => {
                 self.root = Some(Node::build(el, &mut core.ids, &core.env));
                 crate::widget::Dirty::Layout
             }
         };
+        // What glided and has left pops out where it was, unless it only moved: that is known once
+        // the new view is laid out.
+        if !core.env.prefs.reduce_motion {
+            for mut node in exits {
+                node.pop_out();
+                core.exits.push(node);
+            }
+        }
         match dirty {
-            crate::widget::Dirty::Layout => core.layout_dirty = true,
+            crate::widget::Dirty::Layout => {
+                core.layout_dirty = true;
+                core.glide_check = true;
+            }
             crate::widget::Dirty::Paint => core.paint_dirty = true,
             crate::widget::Dirty::None => {}
         }

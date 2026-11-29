@@ -105,6 +105,9 @@ vui animates with springs, so motion is interruptible and never ends abruptly.
 - **`.elastic(edge)`** hangs a keyed element on one side, as a panel on a side of the window: it
   slides in across that side on `Spring::ELASTIC`, a little past its place and back, and when the
   view drops it slides out on `Spring::ELASTIC_AWAY` and goes. It bends with its motion (below).
+- **`.glide()`** moves an element to where a new view lays it out the way a window moves into its
+  tile on a tiling desktop: drawn at first where it was, it springs there on `Spring::TILE`,
+  moving and resizing, with what it holds laid out at the size it is drawn at (below).
 - **`.ease_height()`** springs an element's height to its content's whenever that changes, clipping
   what doesn't fit on the way: a fold that opens and closes, a group that shrinks to its summary.
   A height reached by reflowing to a new width is taken at once. Put it on the box that changes,
@@ -189,6 +192,39 @@ fn desk(ai_open: bool) -> impl IntoElement<()> {
     ))
 }
 ```
+
+### Gliding tiles
+
+Mark the tiles of a layout `.glide()` and every change to the layout animates: a tile that moves or
+changes size glides there from where it was drawn, a tile that shows up beside them pops in (it
+grows from a little smaller as it fades in), and one the view drops pops out where it was (it
+shrinks a little as it fades) while the others glide into its room. The dock's cards glide this
+way, so a panel dropped into a half, closed or filling the dock moves the way windows do on a tiling
+desktop.
+
+```rust
+use vui::prelude::*;
+
+fn tiles(wide: bool) -> impl IntoElement<()> {
+    let tile = |name: &'static str| column().key(name).glide().grow(1.0).rounded(12.0).bg(Tone::Bg).child(label(name));
+    row().gap(6.0).fill().children((tile("chart").width(if wide { 600.0 } else { 300.0 }).grow(0.0), tile("book")))
+}
+```
+
+A tile goes by its key; `.glide_as(names)` gives it names instead, and it starts from where an
+element was last drawn under any of them, the nearest if there are several. So a tile the next view
+builds in another parent, or under another key, still glides from where it was, and a card holding
+several panels, named by all of them, glides from wherever one of them was. Some things to know:
+
+- Only a new view starts a glide. Following the window as it resizes, the pointer while a press is
+  held (a splitter being dragged) or a size that is itself springing (a drawer's room opening), a
+  tile is drawn where it is laid out.
+- What a tile holds is laid out at each size it is drawn at, so text wraps and charts redraw as it
+  goes. Container rules inside it stay as they were for where it is going until it lands.
+- Tiles crossing each other are drawn the one going farthest on top.
+- A tile is hit where it is drawn, and `.on_layout` hears where it is laid out, once.
+- A tile inside another that glides moves with it.
+- With Reduce Motion, tiles are simply where they are laid out.
 
 A transformed element is drawn into a layer of its own and composited by the renderer, on the GPU
 and the CPU alike. Some things to know:
