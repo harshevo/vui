@@ -73,7 +73,7 @@ and runs headless tests; it is checked live on macOS through the same winit code
 
 **Today.** Grids with pixel, `fr`, auto and filling columns, spans and auto rows; container queries
 with `.when_container`; a dock whose cards snap into halves, sides and corners with a highlight of
-where they land, and drop targets of your own (`drag_area`, `on_layout`). See
+exactly where they land, and drop targets of your own (`drag_area`, `on_layout`). See
 [Layout](layout.md#grids). **Next:**
 
 - **Grid areas and row spans.** Named areas and cells taller than one row.

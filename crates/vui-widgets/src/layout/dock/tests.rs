@@ -203,7 +203,7 @@ fn two() -> DockTree<&'static str> {
 
 /// What dragging `panel`, no bigger than `most`, over `tree` aims at, the cards where `frames` say.
 fn aim(tree: DockTree<&'static str>, panel: &'static str, frames: &[(&'static str, Rect)], most: Limit) -> Aim<&'static str> {
-    Aim::new(&Docking::new(tree), &DockDrag { panel, target: None, frames: frames.to_vec() }, most)
+    Aim::new(&Docking::new(tree), &DockDrag { panel, target: None, frames: frames.to_vec(), room: None }, most, Vec::new())
 }
 
 /// Where a drop at `p` lands, and the room it takes in the window.
@@ -287,7 +287,7 @@ fn nothing_lands_off_the_dock_before_the_cards_report_or_in_a_dock_with_nowhere_
     assert_eq!(at(&a, AREA.center()).map(|t| t.1), Some(AREA), "an empty dock: it fills it");
     let mut d = Docking::new(two());
     d.zoom = Some("chart");
-    let a = Aim::new(&d, &DockDrag { panel: "news", target: None, frames: vec![("chart", AREA)] }, Limit::default());
+    let a = Aim::new(&d, &DockDrag { panel: "news", target: None, frames: vec![("chart", AREA)], room: None }, Limit::default(), Vec::new());
     assert_eq!(a.at(pt(300.0, 300.0), AREA).map(|t| t.place), Some(Place::Stay), "one card fills the dock");
 }
 

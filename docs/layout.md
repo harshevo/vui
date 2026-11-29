@@ -231,9 +231,13 @@ You often don't need a breakpoint at all.
   of the dock's own edge the panel takes that whole side, a third of the dock; near a corner, the
   half of the card in that corner. A highlight (`dock-preview`, in the accent) shows the room it
   would take, glides as the pointer moves to another place, and goes with the drag; the card being
-  dragged fades where it was. Each place keeps to the panel's `max_width` and `max_height` and
-  leaves the pane that takes the rest of a split its minimum, so the highlight is where the panel
-  ends up. Let go over its own card it stays; off the dock `update` returns
+  dragged fades where it was. The highlight is exactly the room the panel will have: the drop is
+  made on a copy of the tree, which is laid out by the layout the dock is drawn with, so the cards
+  that close up where it was, the panel's `max_width` and `max_height` and the minimum of the pane
+  that takes the rest of a split all count. A drag from something that goes away as the panel
+  lands, such as a side column, gives the room the dock gains in `DockDrag::room` (the dock's edge
+  it grows at, and by how much), and the highlight counts that too. Let go over its own card it
+  stays; off the dock `update` returns
   `DockEvent::TearOff(p)`, and the app decides whether that opens a window. A panel from outside
   the dock (a rail) is dragged in by sending `DockMsg::Drag(p)` from a `drag_source`: it lands
   where the highlight shows (`DockEvent::Inserted(p)`) and off the dock nowhere. The places are

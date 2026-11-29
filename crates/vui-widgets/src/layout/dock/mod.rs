@@ -47,14 +47,20 @@
 //! go over itself it stays. Let go off the dock it is torn off, for the app to open in a window of
 //! its own. A panel from outside the dock (a rail, say) is dragged in the same way: it lands where
 //! the highlight shows, and let go off the dock it does nothing. Each place keeps to the panel's
-//! most ([`DockPanel::max_width`]) and leaves the pane that takes the rest of a split its room, so
-//! the highlight is where the panel ends up.
+//! most ([`DockPanel::max_width`]) and leaves the pane that takes the rest of a split its room.
+//!
+//! The highlight is exactly the room the panel will have once it lands: the drop is made on a copy
+//! of the tree, which is laid out the way the dock lays it out, by vui's own layout, with nothing in
+//! the cards. So it counts the cards closing up behind a panel lifted out of its own, a split that
+//! gives way when there is too little room, and a panel kept to its most. A half or a third is of
+//! the card or the dock as it will be once the panel is lifted out, not as it is under the drag.
 //!
 //! Like every widget here it is controlled: the app keeps the [`Docking`], passes its messages to
 //! [`Docking::update`], and draws what the panels hold. The panel type is the app's own: an id, an
 //! enum, anything `Clone + PartialEq`.
 
 mod draw;
+mod fit;
 mod snap;
 mod tree;
 
@@ -125,6 +131,13 @@ impl Limit {
         let across = parts.iter().filter_map(|l| if axis == SplitAxis::Row { l.h } else { l.w }).reduce(f32::min);
         if axis == SplitAxis::Row { Limit { w: along, h: across } } else { Limit { w: across, h: along } }
     }
+
+    /// The panels of a card put together: the largest of their mosts, so that switching between
+    /// them doesn't move the layout; none if any of them has none.
+    fn of_stack(parts: &[Limit]) -> Limit {
+        let most = |each: Option<Vec<f32>>| each.and_then(|v| v.into_iter().reduce(f32::max));
+        Limit { w: most(parts.iter().map(|l| l.w).collect()), h: most(parts.iter().map(|l| l.h).collect()) }
+    }
 }
 
 /// Where a dragged panel lands.
@@ -157,6 +170,11 @@ pub struct DockDrag<P> {
     /// Where each card is in the window while the drag is on, by the panel it shows: what the drag
     /// aims at. The cards report it themselves ([`DockMsg::Frame`]).
     pub frames: Vec<(P, Rect)>,
+    /// Room the dock gains on one side once the panel lands, for an app that shows the dragged
+    /// panel beside the dock (a side column) and takes that away when it lands: how many points,
+    /// and on which side. The highlight is laid out in the dock as it will be, so it may reach into
+    /// that room. The app sets it when the drag starts; none by default.
+    pub room: Option<(Edge, f32)>,
 }
 
 /// What the dock's controls send.
@@ -272,7 +290,7 @@ impl<P: Clone + PartialEq> Docking<P> {
                 self.remember();
                 self.tree.resize(&path, index, by);
             }
-            DockMsg::Drag(p) if !self.locked => self.drag = Some(DockDrag { panel: p, target: None, frames: Vec::new() }),
+            DockMsg::Drag(p) if !self.locked => self.drag = Some(DockDrag { panel: p, target: None, frames: Vec::new(), room: None }),
             DockMsg::Aim(target) => {
                 if let Some(drag) = &mut self.drag {
                     drag.target = target;

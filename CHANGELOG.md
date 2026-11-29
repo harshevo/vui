@@ -84,8 +84,10 @@ the API.
   side of another card it takes that half (the card's diagonals pick the side), in a card's middle
   it joins its panels, along the dock's edge it takes a whole side, and in a corner the corner
   card's half. A highlight in the accent shows the room it will take, glides between places, and
-  matches where the panel lands, kept to its most and to the room the pane that takes the rest is
-  promised. The dragged card fades; let go over itself it stays. `DockPlace`, `DockTarget`,
+  is exactly where the panel lands: the drop is laid out on a copy of the tree by the dock's own
+  layout, with the panel gone from where it was, kept to its most and to the room the pane that
+  takes the rest is promised. `DockDrag::room` is the room the dock gains when what a drag came
+  from goes away as it lands (a side column). The dragged card fades; let go over itself it stays. `DockPlace`, `DockTarget`,
   `DockTree::land` and `DockTree::relocate` make the places data; `DockMsg::Aim` and
   `DockMsg::Frame` replace `DockMsg::Over`, and the five drop zones over every stack are gone.
 - `drag_area(current, aim, send)`: a drop target that follows a drag across itself and says what

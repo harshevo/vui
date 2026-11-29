@@ -320,3 +320,93 @@ fn a_panel_from_outside_lands_where_the_highlight_shows_and_off_the_dock_does_no
     assert_eq!(t.app::<Railed>().inserted, vec!["tape"]);
     assert!(!t.app::<Railed>().docking.tree.contains(&"tape"));
 }
+
+/// A desk with a column in it, sized panes on both sides, and panels kept to a most: the ticket no
+/// wider than 300, the tape no taller than 260.
+struct Wide {
+    docking: Docking<&'static str>,
+    start: DockTree<&'static str>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum WideMsg {
+    Dock(DockMsg<&'static str>),
+    Reset,
+}
+
+impl App for Wide {
+    type Msg = WideMsg;
+
+    fn update(&mut self, msg: WideMsg, _cx: &mut Cx<WideMsg>) {
+        match msg {
+            WideMsg::Dock(m) => {
+                self.docking.update(m);
+            }
+            WideMsg::Reset => self.docking.tree = self.start.clone(),
+        }
+    }
+
+    fn view(&self) -> impl IntoElement<WideMsg> {
+        let panel = |p: &&'static str, _| {
+            let panel = DockPanel::new(p.to_string(), label(format!("{p} here")));
+            match *p {
+                "ticket" => panel.max_width(300.0),
+                "tape" => panel.max_height(260.0),
+                _ => panel,
+            }
+        };
+        dock(&self.docking, panel, WideMsg::Dock)
+    }
+}
+
+fn wide() -> TestUi<WideMsg> {
+    let column = DockNode::column(vec![DockNode::stack(vec!["chart"]), DockNode::stack(vec!["tape"])], vec![0.0, 200.0]);
+    let tree = DockTree::new(DockNode::row(vec![DockNode::stack(vec!["watch", "news"]), column, DockNode::stack(vec!["ticket"])], vec![260.0, 0.0, 280.0]));
+    TestUi::with_app(1100.0, 640.0, Wide { docking: Docking::new(tree.clone()), start: tree })
+}
+
+fn near(a: Rect, b: Rect) -> bool {
+    (a.x - b.x).abs() < 0.01 && (a.y - b.y).abs() < 0.01 && (a.w - b.w).abs() < 0.01 && (a.h - b.h).abs() < 0.01
+}
+
+#[test]
+fn wherever_a_card_is_let_go_it_lands_exactly_where_the_highlight_was() {
+    let mut t = wide();
+    let names = ["watch", "chart", "tape", "ticket"];
+    let mut checked = 0;
+    for dragged in names {
+        let cards: Vec<Rect> = names.iter().map(|n| t.rect(format!("card-{n}"))).collect();
+        let whole = cards.iter().copied().reduce(Rect::union).unwrap();
+        let mut points = Vec::new();
+        for c in &cards {
+            for fx in [0.1, 0.5, 0.9] {
+                for fy in [0.1, 0.5, 0.9] {
+                    points.push(Point { x: c.x + c.w * fx, y: c.y + c.h * fy });
+                }
+            }
+        }
+        // Along each edge of the dock and into each corner.
+        for (fx, fy) in [(0.0, 0.5), (1.0, 0.5), (0.5, 0.0), (0.5, 1.0), (0.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0)] {
+            points.push(Point { x: whole.x + 4.0 + (whole.w - 8.0) * fx, y: whole.y + 4.0 + (whole.h - 8.0) * fy });
+        }
+        for at in points {
+            let from = t.center(format!("tab-{dragged}"));
+            t.press(from);
+            t.move_to(Point { x: from.x + 20.0, y: from.y + 10.0 });
+            t.move_to(at);
+            t.settle();
+            let target = t.app::<Wide>().docking.drag.as_ref().and_then(|d| d.target.clone());
+            let shown = t.ui.rect_of("dock-preview");
+            t.release(at);
+            t.settle();
+            if let Some(target) = target.filter(|t| t.place != DockPlace::Stay) {
+                checked += 1;
+                let landed = t.rect(format!("card-{dragged}"));
+                assert!(shown.is_some_and(|s| near(s, landed)), "{dragged} let go at {at:?} for {:?}: shown {shown:?}, landed {landed:?}", target.place);
+            }
+            t.ui.send(WideMsg::Reset);
+            t.settle();
+        }
+    }
+    assert!(checked > 80, "only {checked} drops moved a card");
+}
