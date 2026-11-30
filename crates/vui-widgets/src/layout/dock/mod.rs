@@ -81,7 +81,7 @@ const UNDO_DEPTH: usize = 32;
 /// A pane's size when it has none.
 const DEFAULT_PANE: f32 = 240.0;
 /// The space between two cards, which is also the splitter that resizes them.
-const GAP: f32 = 6.0;
+const GAP: f32 = 8.0;
 /// How small a sized pane gets when the dock is too small for it.
 const MIN_SIZED: f32 = 160.0;
 /// How small the pane that takes the rest gets before the sized ones give way. When those take less

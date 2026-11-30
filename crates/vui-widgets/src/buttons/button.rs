@@ -114,6 +114,8 @@ impl<M: 'static> Button<M> {
         };
         spec.height = height;
         spec.text = text;
+        // A square icon button stays square at any size: its box is its height both ways.
+        let pad = if spec.square { 0.0 } else { pad };
         self.padding_x(pad)
     }
 

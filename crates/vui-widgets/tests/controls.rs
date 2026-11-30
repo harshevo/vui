@@ -496,3 +496,26 @@ fn texts_in_the_window_are_the_labels_and_nothing_else() {
     want.sort();
     assert_eq!(all, want);
 }
+
+#[test]
+fn an_icon_button_is_square_at_every_size() {
+    struct Icons;
+    impl App for Icons {
+        type Msg = Msg;
+        fn update(&mut self, _msg: Msg, _cx: &mut Cx<Msg>) {}
+        fn view(&self) -> impl IntoElement<Msg> {
+            row().padding(20.0).gap(8.0).align_items(Align::Center).children((
+                icon_button(set::X, "Close").key("close").on_click(Msg::Close),
+                icon_button(set::X, "Dismiss").small().key("small").on_click(Msg::Close),
+                icon_button(set::X, "Shut").large().key("large").on_click(Msg::Close),
+            ))
+        }
+    }
+    let mut t = TestUi::with_app(300.0, 100.0, Icons);
+    t.settle();
+    for key in ["close", "small", "large"] {
+        let r = t.rect(key);
+        assert_eq!(r.w, r.h, "{key} is as wide as it is tall: {r:?}");
+    }
+    assert!(t.rect("small").h < t.rect("close").h && t.rect("close").h < t.rect("large").h, "and sized as asked");
+}

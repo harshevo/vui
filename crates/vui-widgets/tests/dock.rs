@@ -95,7 +95,7 @@ fn a_card_dragged_toward_a_side_of_another_shows_where_and_lands_in_that_half() 
     let low = Point { x: chart.x + chart.w / 2.0, y: chart.y + chart.h * 0.85 };
     t.move_to(low);
     t.settle();
-    let half = (chart.h - 6.0) / 2.0;
+    let half = (chart.h - 8.0) / 2.0;
     assert_eq!(aimed(&t), Some(DockPlace::Beside { target: "chart", side: Edge::Bottom, size: half }), "the side the pointer is nearest, by the card's diagonals");
     let preview = t.rect("dock-preview");
     assert_eq!(preview, Rect::new(chart.x, chart.bottom() - half, chart.w, half), "the highlight is the half it would take");
@@ -116,12 +116,12 @@ fn the_highlight_glides_from_one_place_to_the_next() {
     t.settle();
     let low = t.rect("dock-preview");
     t.move_to(Point { x: chart.x + chart.w * 0.15, y: chart.y + chart.h / 2.0 });
-    assert_eq!(aimed(&t), Some(DockPlace::Beside { target: "chart", side: Edge::Left, size: (chart.w - 6.0) / 2.0 }));
+    assert_eq!(aimed(&t), Some(DockPlace::Beside { target: "chart", side: Edge::Left, size: (chart.w - 8.0) / 2.0 }));
     t.advance(0.05);
     let between = t.rect("dock-preview");
     t.settle();
     let left = t.rect("dock-preview");
-    assert_eq!(left, Rect::new(chart.x, chart.y, (chart.w - 6.0) / 2.0, chart.h));
+    assert_eq!(left, Rect::new(chart.x, chart.y, (chart.w - 8.0) / 2.0, chart.h));
     assert!(between.y < low.y && between.y > left.y && between.w < low.w && between.w > left.w, "on its way from {low:?} to {left:?}: {between:?}");
 }
 
@@ -147,11 +147,11 @@ fn near_the_dock_edge_a_card_takes_the_whole_side_and_in_a_corner_the_corner_car
     let corner = Point { x: 895.0, y: 5.0 };
     t.move_to(corner);
     t.settle();
-    assert_eq!(aimed(&t), Some(DockPlace::Beside { target: "watch", side: Edge::Top, size: 297.0 }));
+    assert_eq!(aimed(&t), Some(DockPlace::Beside { target: "watch", side: Edge::Top, size: 296.0 }));
     t.release(corner);
     t.settle();
-    assert_eq!(t.rect("card-watch"), Rect::new(card.x, 0.0, card.w, 297.0));
-    assert_eq!(t.rect("card-news"), Rect::new(card.x, 303.0, card.w, 297.0));
+    assert_eq!(t.rect("card-watch"), Rect::new(card.x, 0.0, card.w, 296.0));
+    assert_eq!(t.rect("card-news"), Rect::new(card.x, 304.0, card.w, 296.0));
 }
 
 #[test]

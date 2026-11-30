@@ -73,10 +73,10 @@ fn beside_a_card_in_a_split_that_runs_the_same_way_it_is_a_sibling_and_the_card_
     // The watchlist is 260 wide in the row: the news takes 120 of it and the gap.
     t.land("news", &Place::Beside { target: "watch", side: Edge::Right, size: 120.0 });
     assert_eq!(t.shown(), vec![&"watch", &"news", &"chart", &"book", &"ai"]);
-    assert_eq!(sizes(&t.root), vec![134.0, 120.0, 700.0, 0.0], "what is around stays where it was");
+    assert_eq!(sizes(&t.root), vec![132.0, 120.0, 700.0, 0.0], "what is around stays where it was");
     // The AI's pane takes the rest of the row: it just takes less.
     t.land("tape", &Place::Beside { target: "ai", side: Edge::Left, size: 150.0 });
-    assert_eq!(sizes(&t.root), vec![134.0, 120.0, 700.0, 150.0, 0.0]);
+    assert_eq!(sizes(&t.root), vec![132.0, 120.0, 700.0, 150.0, 0.0]);
     assert_eq!(t.shown(), vec![&"watch", &"news", &"chart", &"book", &"tape", &"ai"]);
 }
 
@@ -195,7 +195,7 @@ fn a_card_fills_the_dock_until_asked_back_and_its_menu_closes_on_any_change() {
 /// A dock 1000 × 600 at (100, 50) in the window: the watchlist 300 wide, the chart the rest.
 const AREA: Rect = rect(100.0, 50.0, 1000.0, 600.0);
 const WATCH: Rect = rect(100.0, 50.0, 300.0, 600.0);
-const CHART: Rect = rect(406.0, 50.0, 694.0, 600.0);
+const CHART: Rect = rect(408.0, 50.0, 692.0, 600.0);
 
 fn two() -> DockTree<&'static str> {
     DockTree::new(Node::row(vec![Node::stack(vec!["watch"]), Node::stack(vec!["chart"])], vec![300.0]))
@@ -216,15 +216,15 @@ fn over_a_card_the_middle_joins_it_and_each_side_takes_half() {
     let a = aim(two(), "news", &[("watch", WATCH), ("chart", CHART)], Limit::default());
     let c = CHART.center();
     assert_eq!(at(&a, c), Some((Place::Join("chart"), CHART)));
-    // The halves: (694 - 6) / 2 across, (600 - 6) / 2 down.
-    assert_eq!(at(&a, pt(CHART.x + 40.0, c.y)), Some((Place::Beside { target: "chart", side: Edge::Left, size: 344.0 }, rect(406.0, 50.0, 344.0, 600.0))));
-    assert_eq!(at(&a, pt(CHART.right() - 40.0, c.y + 30.0)), Some((Place::Beside { target: "chart", side: Edge::Right, size: 344.0 }, rect(756.0, 50.0, 344.0, 600.0))));
-    assert_eq!(at(&a, pt(c.x, CHART.y + 40.0)), Some((Place::Beside { target: "chart", side: Edge::Top, size: 297.0 }, rect(406.0, 50.0, 694.0, 297.0))));
-    assert_eq!(at(&a, pt(c.x + 60.0, CHART.bottom() - 40.0)), Some((Place::Beside { target: "chart", side: Edge::Bottom, size: 297.0 }, rect(406.0, 353.0, 694.0, 297.0))));
+    // The halves: (692 - 8) / 2 across, (600 - 8) / 2 down.
+    assert_eq!(at(&a, pt(CHART.x + 40.0, c.y)), Some((Place::Beside { target: "chart", side: Edge::Left, size: 342.0 }, rect(408.0, 50.0, 342.0, 600.0))));
+    assert_eq!(at(&a, pt(CHART.right() - 40.0, c.y + 30.0)), Some((Place::Beside { target: "chart", side: Edge::Right, size: 342.0 }, rect(758.0, 50.0, 342.0, 600.0))));
+    assert_eq!(at(&a, pt(c.x, CHART.y + 40.0)), Some((Place::Beside { target: "chart", side: Edge::Top, size: 296.0 }, rect(408.0, 50.0, 692.0, 296.0))));
+    assert_eq!(at(&a, pt(c.x + 60.0, CHART.bottom() - 40.0)), Some((Place::Beside { target: "chart", side: Edge::Bottom, size: 296.0 }, rect(408.0, 354.0, 692.0, 296.0))));
     // The diagonals decide, for the card's shape: near the top-left corner but nearer the top.
-    assert_eq!(at(&a, pt(CHART.x + 100.0, CHART.y + 40.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Top, size: 297.0 }));
+    assert_eq!(at(&a, pt(CHART.x + 100.0, CHART.y + 40.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Top, size: 296.0 }));
     // In the gap between two cards: the nearer.
-    assert_eq!(at(&a, pt(402.0, c.y)).map(|t| t.0), Some(Place::Beside { target: "watch", side: Edge::Right, size: 147.0 }));
+    assert_eq!(at(&a, pt(402.0, c.y)).map(|t| t.0), Some(Place::Beside { target: "watch", side: Edge::Right, size: 146.0 }));
 }
 
 #[test]
@@ -234,30 +234,30 @@ fn along_the_dock_edge_a_panel_takes_a_side_and_in_a_corner_the_corner_card_give
     assert_eq!(at(&a, pt(AREA.x + BAND / 2.0, 350.0)), Some((Place::Edge { side: Edge::Left, size: third }, rect(100.0, 50.0, third, 600.0))));
     assert_eq!(at(&a, pt(700.0, AREA.bottom() - 5.0)), Some((Place::Edge { side: Edge::Bottom, size: 200.0 }, rect(100.0, 450.0, 1000.0, 200.0))));
     // Corners: the dock is a row, so the card in the corner gives up its top or bottom half.
-    assert_eq!(at(&a, pt(AREA.x + 5.0, AREA.y + CORNER - 10.0)), Some((Place::Beside { target: "watch", side: Edge::Top, size: 297.0 }, rect(100.0, 50.0, 300.0, 297.0))));
-    assert_eq!(at(&a, pt(AREA.right() - CORNER + 10.0, AREA.bottom() - 5.0)), Some((Place::Beside { target: "chart", side: Edge::Bottom, size: 297.0 }, rect(406.0, 353.0, 694.0, 297.0))));
+    assert_eq!(at(&a, pt(AREA.x + 5.0, AREA.y + CORNER - 10.0)), Some((Place::Beside { target: "watch", side: Edge::Top, size: 296.0 }, rect(100.0, 50.0, 300.0, 296.0))));
+    assert_eq!(at(&a, pt(AREA.right() - CORNER + 10.0, AREA.bottom() - 5.0)), Some((Place::Beside { target: "chart", side: Edge::Bottom, size: 296.0 }, rect(408.0, 354.0, 692.0, 296.0))));
     // A dock of rows instead: the card in the corner gives up its left or right half.
     let rows = DockTree::new(Node::column(vec![Node::stack(vec!["watch"]), Node::stack(vec!["chart"])], vec![300.0]));
-    let a = aim(rows, "news", &[("watch", rect(100.0, 50.0, 1000.0, 300.0)), ("chart", rect(100.0, 356.0, 1000.0, 294.0))], Limit::default());
-    assert_eq!(at(&a, pt(AREA.right() - 5.0, AREA.y + 5.0)), Some((Place::Beside { target: "watch", side: Edge::Right, size: 497.0 }, rect(603.0, 50.0, 497.0, 300.0))));
+    let a = aim(rows, "news", &[("watch", rect(100.0, 50.0, 1000.0, 300.0)), ("chart", rect(100.0, 358.0, 1000.0, 292.0))], Limit::default());
+    assert_eq!(at(&a, pt(AREA.right() - 5.0, AREA.y + 5.0)), Some((Place::Beside { target: "watch", side: Edge::Right, size: 496.0 }, rect(604.0, 50.0, 496.0, 300.0))));
 }
 
 #[test]
 fn the_room_a_drop_gives_keeps_to_the_panels_most_and_leaves_the_growing_pane_its_own() {
     let most = Limit { w: Some(200.0), h: Some(400.0) };
     let a = aim(two(), "ticket", &[("watch", WATCH), ("chart", CHART)], most);
-    assert_eq!(at(&a, pt(CHART.x + 40.0, 350.0)), Some((Place::Beside { target: "chart", side: Edge::Left, size: 200.0 }, rect(406.0, 50.0, 200.0, 400.0))));
+    assert_eq!(at(&a, pt(CHART.x + 40.0, 350.0)), Some((Place::Beside { target: "chart", side: Edge::Left, size: 200.0 }, rect(408.0, 50.0, 200.0, 400.0))));
     assert_eq!(at(&a, pt(AREA.right() - 5.0, 350.0)), Some((Place::Edge { side: Edge::Right, size: 200.0 }, rect(900.0, 50.0, 200.0, 400.0))));
-    // A chart only 394 wide that takes the rest of the row keeps 240 of it.
+    // A chart only 392 wide that takes the rest of the row keeps 240 of it.
     let a = aim(
         DockTree::new(Node::row(vec![Node::stack(vec!["watch"]), Node::stack(vec!["chart"])], vec![600.0])),
         "news",
-        &[("watch", rect(100.0, 50.0, 600.0, 600.0)), ("chart", rect(706.0, 50.0, 394.0, 600.0))],
+        &[("watch", rect(100.0, 50.0, 600.0, 600.0)), ("chart", rect(708.0, 50.0, 392.0, 600.0))],
         Limit::default(),
     );
-    assert_eq!(at(&a, pt(720.0, 350.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Left, size: 148.0 }));
+    assert_eq!(at(&a, pt(720.0, 350.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Left, size: 144.0 }));
     // Down the chart nothing else shares its column: half of it.
-    assert_eq!(at(&a, pt(900.0, 80.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Top, size: 297.0 }));
+    assert_eq!(at(&a, pt(900.0, 80.0)).map(|t| t.0), Some(Place::Beside { target: "chart", side: Edge::Top, size: 296.0 }));
 }
 
 #[test]
@@ -272,7 +272,7 @@ fn over_its_own_card_a_panel_stays_unless_it_has_company_there() {
     let shared = DockTree::new(Node::row(vec![Node::stack(vec!["watch", "news"]), Node::stack(vec!["chart"])], vec![300.0]));
     let a = aim(shared, "watch", &frames, Limit::default());
     assert_eq!(at(&a, WATCH.center()).map(|t| t.0), Some(Place::Stay));
-    assert_eq!(at(&a, pt(WATCH.center().x, WATCH.bottom() - 40.0)).map(|t| t.0), Some(Place::Beside { target: "watch", side: Edge::Bottom, size: 297.0 }));
+    assert_eq!(at(&a, pt(WATCH.center().x, WATCH.bottom() - 40.0)).map(|t| t.0), Some(Place::Beside { target: "watch", side: Edge::Bottom, size: 296.0 }));
 }
 
 #[test]
@@ -294,13 +294,13 @@ fn nothing_lands_off_the_dock_before_the_cards_report_or_in_a_dock_with_nowhere_
 #[test]
 fn a_panel_lands_in_the_room_the_drop_showed() {
     // The chart split in half: the new pane is given its half, and the chart, which takes the rest
-    // of the row, keeps the other: 1000 - 300 - 344 - two gaps.
+    // of the row, keeps the other: 1000 - 300 - 342 - two gaps.
     let a = aim(two(), "news", &[("watch", WATCH), ("chart", CHART)], Limit::default());
     let (place, shown) = at(&a, pt(CHART.x + 40.0, 350.0)).unwrap();
     let mut t = two();
     t.land("news", &place);
-    assert_eq!(sizes(&t.root), vec![300.0, 344.0, 0.0]);
-    assert_eq!(1000.0 - 300.0 - 344.0 - 2.0 * GAP, shown.w);
+    assert_eq!(sizes(&t.root), vec![300.0, 342.0, 0.0]);
+    assert_eq!(1000.0 - 300.0 - 342.0 - 2.0 * GAP, shown.w);
     // Down the chart: a column whose sized half matches.
     let (place, shown) = at(&a, pt(CHART.center().x, CHART.bottom() - 40.0)).unwrap();
     let mut t = two();
