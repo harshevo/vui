@@ -219,7 +219,7 @@ impl<M: 'static> Widget<M> for LiftWidget {
             && shown > 0.01
         {
             let color = fill.resolve(cx.palette()).mul_alpha(shown * cx.alpha);
-            cx.quad(Quad::new(cx.rect).radii(cx.radii).border(width, color));
+            cx.quad(Quad::new(cx.rect).radii(cx.radii).smooth(cx.smooth).border(width, color));
         }
     }
 

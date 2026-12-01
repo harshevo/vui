@@ -212,7 +212,7 @@ impl<M: 'static> Widget<M> for ScrubWidget<M> {
             let accent = cx.color(Tone::Accent);
             cx.quad(Quad::new(cx.snap(caret)).fill(accent));
             let r = cx.radii;
-            cx.quad(Quad::new(cx.rect).radii(r).border(1.0, accent));
+            cx.quad(Quad::new(cx.rect).radii(r).smooth(cx.smooth).border(1.0, accent));
         } else if cx.hover > 0.01 {
             // Chevrons either side of the value say it moves sideways; a dotted line under it says
             // it can be dragged.
