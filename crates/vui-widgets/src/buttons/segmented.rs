@@ -105,7 +105,8 @@ fn build<M: 'static, T: PartialEq + Clone + 'static>(
             let value = value.clone();
             move || on_select(value.clone())
         };
-        let segment = Item::from_spec(spec).height(look.height).padding_x(12.0);
+        // Lifted segments share the track equally, so their words need little room either side.
+        let segment = Item::from_spec(spec).height(look.height).padding_x(if look.lifted { 4.0 } else { 12.0 });
         let segment = if look.lifted {
             // A key standing out of the track: white in light, a step lighter than the sheet in dark,
             // a soft shadow, and corners that run with the track's.
