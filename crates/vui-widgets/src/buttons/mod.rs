@@ -4,4 +4,4 @@ pub(crate) mod button;
 mod segmented;
 
 pub use button::{Button, ButtonSize, ButtonVariant, button, icon_button};
-pub use segmented::{segmented, segmented_keyed};
+pub use segmented::{segmented, segmented_keyed, segmented_lifted};

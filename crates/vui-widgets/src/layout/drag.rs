@@ -20,6 +20,7 @@ const DRAG_AFTER: f32 = 5.0;
 const DOUBLE_CLICK: std::time::Duration = std::time::Duration::from_millis(400);
 
 type Send<M> = Rc<dyn Fn() -> M>;
+type Moved<M> = Rc<dyn Fn(f32, f32) -> M>;
 
 /// The widget behind [`drag_source`]: invisible, laid over what can be dragged.
 pub struct DragSourceWidget<M> {
@@ -27,11 +28,14 @@ pub struct DragSourceWidget<M> {
     on_double: Option<Send<M>>,
     on_drag: Option<Send<M>>,
     on_drop: Option<Send<M>>,
+    on_moved: Option<Moved<M>>,
 }
 
 #[derive(Default)]
 pub struct DragSourceState {
     from: Option<Point>,
+    /// Where the pointer was at the last move reported to `on_moved`.
+    last: Option<Point>,
     dragging: bool,
     last_click: Option<std::time::Instant>,
 }
@@ -72,14 +76,25 @@ impl<M: 'static> Widget<M> for DragSourceWidget<M> {
                     && ((pos.x - from.x).powi(2) + (pos.y - from.y).powi(2)).sqrt() > DRAG_AFTER
                 {
                     state.dragging = true;
+                    state.last = Some(from);
                     cx.start_drag();
                     fire(cx, &self.on_drag);
+                }
+                if state.dragging
+                    && let (Some(last), Some(f)) = (state.last, &self.on_moved)
+                {
+                    let (dx, dy) = (pos.x - last.x, pos.y - last.y);
+                    state.last = Some(*pos);
+                    if dx != 0.0 || dy != 0.0 {
+                        cx.emit(f(dx, dy));
+                    }
                 }
                 state.from.is_some()
             }
             WidgetEvent::Input(Event::PointerUp { .. }) if state.from.is_some() => {
                 let dragged = state.dragging;
                 state.from = None;
+                state.last = None;
                 state.dragging = false;
                 cx.release_pointer();
                 if dragged {
@@ -134,10 +149,17 @@ impl<M: Clone + 'static> DragSource<M> {
         self.widget.on_drop = Some(Rc::new(move || msg.clone()));
         self
     }
+
+    /// Sent on every move of a drag, with how far the pointer went since the last one, in points:
+    /// what moves a floating card by its header.
+    pub fn on_moved(mut self, f: impl Fn(f32, f32) -> M + 'static) -> Self {
+        self.widget.on_moved = Some(Rc::new(f));
+        self
+    }
 }
 
 pub fn drag_source<M: 'static>() -> DragSource<M> {
-    let source = DragSource { base: Base::new(), widget: DragSourceWidget { on_click: None, on_double: None, on_drag: None, on_drop: None } };
+    let source = DragSource { base: Base::new(), widget: DragSourceWidget { on_click: None, on_double: None, on_drag: None, on_drop: None, on_moved: None } };
     source.absolute().top(0.0).left(0.0).right(0.0).bottom(0.0).cursor(CursorIcon::Pointer)
 }
 

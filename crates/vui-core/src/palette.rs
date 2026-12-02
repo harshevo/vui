@@ -120,6 +120,7 @@ impl PaletteTheme {
         p.line = if light { side.lerp(ink, 0.08) } else { bg.lerp(ink, 0.10) };
         p.track_off = if light { side.lerp(ink, 0.18) } else { bg.lerp(ink, 0.24) };
         p.knob = if light { Color::WHITE } else { r(100) };
+        p.raised = if light { Color::WHITE } else { bg.lerp(ink, 0.16) };
         p.ring = if light { Color::BLACK.with_alpha(0.08) } else { Color::WHITE.with_alpha(0.10) };
 
         let (ramp, step) = self.accent;

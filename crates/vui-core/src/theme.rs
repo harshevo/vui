@@ -63,6 +63,9 @@ pub struct Palette {
     /// Toggle track when off, and its knob.
     pub track_off: Color,
     pub knob: Color,
+    /// A key lifted off a track or a well, under text: the chosen segment of a segmented control, a
+    /// stepper. White in light; in dark a step lighter than the sheet, so the text on it still reads.
+    pub raised: Color,
     /// Hairline ring drawn inside images so pale pictures do not bleed into the page.
     pub ring: Color,
     /// Dim layer over a thumbnail under a label.
@@ -93,6 +96,7 @@ pub enum Tone {
     Field,
     TrackOff,
     Knob,
+    Raised,
     Ring,
     Scrim,
 }
@@ -120,6 +124,7 @@ impl Palette {
             Tone::Field => self.field,
             Tone::TrackOff => self.track_off,
             Tone::Knob => self.knob,
+            Tone::Raised => self.raised,
             Tone::Ring => self.ring,
             Tone::Scrim => self.scrim,
         }
@@ -357,6 +362,7 @@ impl Theme {
             field: text.with_alpha(0.04),
             track_off: side,
             knob: Color::WHITE,
+            raised: if light { Color::WHITE } else { bg.lerp(text, 0.16) },
             ring: Color::BLACK.with_alpha(0.08),
             scrim: Color::BLACK.with_alpha(0.6),
         }

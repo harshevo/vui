@@ -60,6 +60,30 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Makes the element's box glass whose tint covers `opacity` (0.05–1) of what is behind it, in
+    /// place of the theme's: lower is clearer. A setting the user picks, for one surface.
+    fn glass_opacity(mut self, opacity: f32) -> Self {
+        let decor = &mut self.base_mut().decor;
+        decor.glass = true;
+        decor.glass_opacity = Some(opacity.clamp(0.05, 1.0));
+        self
+    }
+
+    /// How far the element's glass blurs what is behind it, in points, in place of the theme's:
+    /// clear glass blurs little, frosted glass a lot.
+    fn glass_blur(mut self, blur: f32) -> Self {
+        self.base_mut().decor.glass_blur = Some(blur.clamp(0.0, 64.0));
+        self
+    }
+
+    /// How strongly the element's glass bends and lights what is behind it, times the theme's: 1 is
+    /// the theme's, 2 a thicker lens (twice the refraction at the edge, more colour split, a brighter
+    /// rim and highlight).
+    fn glass_lens(mut self, lens: f32) -> Self {
+        self.base_mut().decor.glass_lens = lens.clamp(0.0, 4.0);
+        self
+    }
+
     /// Marks the element as a floating surface (a menu, popover, dialog or palette): when the theme
     /// makes floating surfaces glass (`[glass] floating = true` in look.toml) its box is glass and
     /// its `bg` is left out; otherwise it is drawn as it is.

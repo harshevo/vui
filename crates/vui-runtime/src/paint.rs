@@ -215,7 +215,8 @@ fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv
             scene.push(Command::Custom(cmd));
         }
         if node.decor.glass || glass_float {
-            let mut cmd = vui_core::glass::glass(rect, radii.tl.max(radii.br), &theme.glass);
+            let glass = node.decor.tuned_glass(&theme.glass);
+            let mut cmd = vui_core::glass::glass(rect, radii.tl.max(radii.br), &glass);
             cmd.clip = node.clip;
             cmd.opacity = alpha;
             scene.push(Command::Custom(cmd));

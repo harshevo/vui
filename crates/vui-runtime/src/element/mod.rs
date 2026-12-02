@@ -118,6 +118,14 @@ pub struct Decor {
     pub glass: bool,
     /// The box is glass when the theme makes floating surfaces glass, and its fill is left out.
     pub floating_glass: bool,
+    /// The glass's own opacity, in place of the theme's (0.05–1): how much of its tint covers what
+    /// is behind it. Only the theme's Increase Contrast overrides it.
+    pub glass_opacity: Option<f32>,
+    /// How strongly the glass bends and lights what is behind it, times the theme's: its refraction
+    /// at the edge, the colour split there, the rim and the highlight. 1 is the theme's.
+    pub glass_lens: f32,
+    /// How far the glass blurs what is behind it, in points, in place of the theme's.
+    pub glass_blur: Option<f32>,
     /// A gradient over the fill, drawn by the renderer's shading pass.
     pub gradient: Option<vui_core::shading::Gradient>,
     /// A border coloured by a gradient, this many points wide.
@@ -144,6 +152,9 @@ impl Default for Decor {
             shadow: None,
             glass: false,
             floating_glass: false,
+            glass_opacity: None,
+            glass_lens: 1.0,
+            glass_blur: None,
             gradient: None,
             gradient_border: None,
             radius: Radius::None,
@@ -152,6 +163,25 @@ impl Default for Decor {
             transform: Transform::IDENTITY,
             motion: None,
         }
+    }
+}
+
+impl Decor {
+    /// The theme's glass with this box's own opacity and lens.
+    pub fn tuned_glass(&self, theme: &vui_core::Glass) -> vui_core::Glass {
+        let mut g = *theme;
+        if let Some(o) = self.glass_opacity {
+            g.opacity = o;
+        }
+        if let Some(b) = self.glass_blur {
+            g.blur = b;
+        }
+        let k = self.glass_lens;
+        g.refraction *= k;
+        g.dispersion = (g.dispersion * k).min(1.0);
+        g.rim *= k.sqrt();
+        g.specular *= k.sqrt();
+        g
     }
 }
 
@@ -417,5 +447,24 @@ pub trait Parent<M: 'static>: Sized {
 
     fn child_if<E: IntoElement<M>>(self, condition: bool, build: impl FnOnce() -> E) -> Self {
         if condition { self.child(build()) } else { self }
+    }
+}
+
+#[cfg(test)]
+mod glass_tuning {
+    use super::Decor;
+
+    #[test]
+    fn a_box_sets_its_own_opacity_and_a_thicker_lens() {
+        let theme = vui_core::Glass::for_mode(vui_core::Mode::Light);
+        assert_eq!(Decor::default().tuned_glass(&theme), theme, "untouched, it is the theme's glass");
+        let d = Decor { glass_opacity: Some(0.3), glass_lens: 2.0, ..Decor::default() };
+        let g = d.tuned_glass(&theme);
+        assert_eq!(g.opacity, 0.3);
+        assert_eq!(g.refraction, theme.refraction * 2.0);
+        assert!(g.dispersion <= 1.0 && g.dispersion > theme.dispersion);
+        assert!(g.specular > theme.specular);
+        let d = Decor { glass_blur: Some(8.0), ..Decor::default() };
+        assert_eq!(d.tuned_glass(&theme).blur, 8.0);
     }
 }

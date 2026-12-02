@@ -463,6 +463,7 @@ fn colour_token(theme: &mut Theme, name: &str, v: &Value, table: &str, p: &mut V
         "surface_sunken" | "field" => &mut pal.field,
         "track_off" => &mut pal.track_off,
         "knob" => &mut pal.knob,
+        "raised" => &mut pal.raised,
         "ring" => &mut pal.ring,
         "scrim" => &mut pal.scrim,
         // vui draws panels on `bg`; the plain surface is kept for apps that want it.
