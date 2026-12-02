@@ -33,11 +33,12 @@ pub struct TableColumn<M: 'static> {
     on_sort: Option<Rc<dyn Fn() -> M>>,
     hide_below: Option<Breakpoint>,
     hide_narrower: Option<f32>,
+    head: Option<Element<M>>,
 }
 
 /// A column titled `title`, sharing the free width equally with the other flexible ones.
 pub fn table_column<M: 'static>(title: impl Into<String>) -> TableColumn<M> {
-    TableColumn { title: title.into(), width: ColWidth::Flex(1.0), align: Justify::Start, sorted: None, on_sort: None, hide_below: None, hide_narrower: None }
+    TableColumn { title: title.into(), width: ColWidth::Flex(1.0), align: Justify::Start, sorted: None, on_sort: None, hide_below: None, hide_narrower: None, head: None }
 }
 
 impl<M: 'static> TableColumn<M> {
@@ -69,6 +70,13 @@ impl<M: 'static> TableColumn<M> {
     /// window's size: for a table in a card or a side pane that can be made narrow on a wide window.
     pub fn hide_narrower(mut self, width: f32) -> Self {
         self.hide_narrower = Some(width);
+        self
+    }
+
+    /// Puts `head` in the header in place of the title: an action over the column it acts on, such
+    /// as "Close all" over a column of ×.
+    pub fn head(mut self, head: impl IntoElement<M>) -> Self {
+        self.head = Some(head.into_element());
         self
     }
 
@@ -111,8 +119,20 @@ fn sized<M: 'static>(cell: Div<M>, (width, align, hide, narrower): Spec) -> Div<
 /// A table of `rows` under a header for `columns`. Each row is a [`table_row`] with one cell per
 /// column. Rows are a focus group: the arrow keys move between them.
 pub fn data_table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item = TableRow<M>>) -> Div<M> {
+    table(columns, rows, None)
+}
+
+/// A [`data_table`] whose header is a tinted band in place of a line under it, reaching `bleed`
+/// points past the table's sides (a card's padding, so the band runs edge to edge) while its titles
+/// stay over the cells. With no rows it is the band alone, for an empty state to sit under.
+pub fn data_table_banded<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item = TableRow<M>>, bleed: f32) -> Div<M> {
+    table(columns, rows, Some(bleed))
+}
+
+fn table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item = TableRow<M>>, band: Option<f32>) -> Div<M> {
     let specs: Vec<Spec> = columns.iter().map(|c| (c.width, c.align, c.hide_below, c.hide_narrower)).collect();
-    let header = row().height(36.0).padding_x(GAP / 2.0).gap(GAP).border(0.0, Fill::NONE).children(
+    let bleed = band.unwrap_or(0.0);
+    let header = row().height(36.0).margin_x(-bleed).padding_x(GAP / 2.0 + bleed).gap(GAP).border(0.0, Fill::NONE).children(
         columns
             .into_iter()
             .map(|c| {
@@ -123,8 +143,11 @@ pub fn data_table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoItera
                     (None, true) => Some(icon(set::ARROW_UP_DOWN).square(13.0).color(Tone::Text3)),
                     (None, false) => None,
                 };
-                let title = row().gap(4.0).align_items(Align::Center).children((small(c.title).weight(500).color(Tone::Text2), arrow));
-                let cell = sized(div().row(), (c.width, c.align, c.hide_below, c.hide_narrower)).child(title);
+                let cell = sized(div().row(), (c.width, c.align, c.hide_below, c.hide_narrower));
+                let cell = match c.head {
+                    Some(head) => cell.child(head),
+                    None => cell.child(row().gap(4.0).align_items(Align::Center).children((small(c.title).weight(500).color(Tone::Text2), arrow))),
+                };
                 match c.on_sort {
                     Some(f) => cell.cursor(CursorIcon::Pointer).focusable(true).role(Role::Button).on_click_with(move || f()),
                     None => cell,
@@ -145,7 +168,10 @@ pub fn data_table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoItera
             })
             .collect::<Vec<_>>(),
     );
-    column().role(Role::Group).children((header, div().height(1.0).bg(Tone::Line), body))
+    match band {
+        Some(_) => column().role(Role::Group).children((header.bg(Tone::Wash), body)),
+        None => column().role(Role::Group).children((header, div().height(1.0).bg(Tone::Line), body)),
+    }
 }
 
 /// One row of a [`data_table`]; build it with [`table_row`].

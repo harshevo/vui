@@ -282,6 +282,14 @@ impl PaintCx<'_> {
         self.scene.image(cmd);
     }
 
+    /// Adds vector triangles (see [`vui_core::vector`]), cut to the clip and faded by the element's
+    /// opacity.
+    pub fn mesh(&mut self, mut cmd: vui_core::MeshCmd) {
+        cmd.clip = self.clip;
+        cmd.opacity *= self.alpha;
+        self.scene.mesh(cmd);
+    }
+
     /// Adds drawing for a custom shader pass, cut to the clip and faded by the element's opacity.
     pub fn custom(&mut self, mut cmd: CustomCmd) {
         cmd.clip = self.clip;

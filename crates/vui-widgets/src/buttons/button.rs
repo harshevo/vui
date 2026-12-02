@@ -95,6 +95,14 @@ impl<M: 'static> Button<M> {
         self.variant(ButtonVariant::Danger)
     }
 
+    /// The label and icon in `tone`, the background as it is: a ghost icon button that says
+    /// something by its colour, such as a green shield for "protected".
+    pub fn tint(mut self, tone: Tone) -> Self {
+        self.widget.spec.label_color = tone.into();
+        self.widget.spec.icon_color = tone.into();
+        self
+    }
+
     /// A soft wash of `tone` with the label in it.
     pub fn soft(self, tone: Tone) -> Self {
         self.variant(ButtonVariant::Soft(tone))
