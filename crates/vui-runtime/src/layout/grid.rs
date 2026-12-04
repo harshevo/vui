@@ -2,8 +2,8 @@
 //! as they ask for, in rows as tall as their tallest cell.
 //!
 //! Like the flex engine it follows CSS where intuition comes from (`grid-template-columns` with
-//! pixel, `fr` and `auto` tracks, `repeat(auto-fill, minmax(..., 1fr))`, `grid-column: span n`,
-//! auto rows), with these differences:
+//! pixel, `fr` and `auto` tracks, `repeat(auto-fill, minmax(..., 1fr))` and its `auto-fit`,
+//! `grid-column: span n`, auto rows), with these differences:
 //! - placement is always automatic, in order; there are no named lines or areas;
 //! - a cell's content fills the cell's width, and `align_items` / `align_self` place it in the row's
 //!   height (stretch by default);
@@ -29,13 +29,15 @@ struct Cell {
 fn tracks(grid: &Grid, width: Option<f32>, gap: f32, offered: Avail, children: usize) -> (Vec<Track>, f32) {
     match grid.columns {
         Columns::Tracks(list, len) => (list[..len as usize].to_vec(), 0.0),
-        Columns::Fill(min) => {
+        Columns::Fill(min) | Columns::Fit(min) => {
             let n = match (width, offered) {
                 (Some(w), _) => ((w + gap) / (min + gap)).floor().max(1.0) as usize,
                 // As wide as it would like: everything on one line.
                 (None, Avail::MaxContent) => children.max(1),
                 (None, _) => 1,
             };
+            // Fit drops the columns no child would land in, so the children share the width.
+            let n = if matches!(grid.columns, Columns::Fit(_)) { n.min(children.max(1)) } else { n };
             (vec![Track::Fr(1.0); n], min)
         }
     }

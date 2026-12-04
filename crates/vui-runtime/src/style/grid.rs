@@ -29,6 +29,10 @@ pub enum Columns {
     /// cards that reflows from four columns to one as the window narrows. CSS calls it
     /// `repeat(auto-fill, minmax(min, 1fr))`.
     Fill(f32),
+    /// [`Columns::Fill`], but never more columns than there are children, so a short row of cards
+    /// stretches across the width rather than leaving empty columns after it. CSS calls it
+    /// `repeat(auto-fit, minmax(min, 1fr))`.
+    Fit(f32),
 }
 
 impl Columns {
@@ -55,6 +59,11 @@ impl Columns {
     /// Columns at least `min` wide, as many as fit; see [`Columns::Fill`].
     pub fn fill(min: f32) -> Columns {
         Columns::Fill(min.max(1.0))
+    }
+
+    /// Columns at least `min` wide, as many as fit and no more than the children; see [`Columns::Fit`].
+    pub fn fit(min: f32) -> Columns {
+        Columns::Fit(min.max(1.0))
     }
 }
 

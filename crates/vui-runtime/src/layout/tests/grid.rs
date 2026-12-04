@@ -70,6 +70,20 @@ fn fill_makes_as_many_columns_as_fit() {
 }
 
 #[test]
+fn fit_stretches_a_short_row_across_the_width() {
+    // Room for four columns of 100, but three children: three columns share the 430.
+    let mut root = grid(Columns::fit(100.0)).gap(10.0).kids((0..3).map(|_| T::new().height(10.0)).collect());
+    run(&mut root, 430.0, 100.0);
+    assert_rect(&root.kids[0], rect(0.0, 0.0, 136.66667, 10.0));
+    assert_rect(&root.kids[2], rect(293.33334, 0.0, 136.66667, 10.0));
+
+    // More children than fit wrap as fill's do.
+    let mut many = grid(Columns::fit(100.0)).gap(10.0).kids((0..6).map(|_| T::new().height(10.0)).collect());
+    run(&mut many, 430.0, 100.0);
+    assert_rect(&many.kids[4], rect(0.0, 20.0, 100.0, 10.0));
+}
+
+#[test]
 fn fixed_rows_and_padding() {
     let mut root = grid(2).grid_rows(24.0).padding(8.0).gap(4.0).kids((0..3).map(|_| T::new()).collect());
     run(&mut root, 116.0, 100.0);
