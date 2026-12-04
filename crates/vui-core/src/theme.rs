@@ -331,7 +331,7 @@ impl Theme {
 
     /// The palette's Graphite theme: Graphite sheets, near-white text, Indigo 400 for the accent.
     pub fn dark() -> Theme {
-        crate::palette::THEMES[6].theme()
+        crate::palette::THEMES[7].theme()
     }
 
     /// The palette every theme starts from before its colours are picked: neutral and readable,

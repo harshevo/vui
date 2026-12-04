@@ -1,8 +1,8 @@
-//! The one colour palette every theme is made from: ten colours, each a ramp of ten steps from 50
+//! The one colour palette every theme is made from: eleven colours, each a ramp of ten steps from 50
 //! (palest) to 900 (deepest). Paper is the canvas, Stone the surface, Slate muted text, Graphite
-//! ink, Indigo the primary colour, and Sky, Coral, Amber, Sage and Crimson say info, accent,
-//! warning, success and danger. Each colour is also a theme of its own ([`THEMES`]): five light,
-//! five dark. [`Theme::light`] is Paper and [`Theme::dark`] Graphite; nothing else in the kit should
+//! ink, Mist a cool neutral grey, Indigo the primary colour, and Sky, Coral, Amber, Sage and Crimson
+//! say info, accent, warning, success and danger. Each colour is also a theme of its own ([`THEMES`]):
+//! six light, five dark. [`Theme::light`] is Paper and [`Theme::dark`] Graphite; nothing else in the kit should
 //! name a hex colour of its own.
 
 use crate::color::Color;
@@ -15,6 +15,9 @@ pub const PAPER: Ramp = [0xF3F1EC, 0xEDEBE6, 0xD9D7D2, 0xBFBDB9, 0xA3A19D, 0x888
 pub const STONE: Ramp = [0xFBF6ED, 0xEFEBE2, 0xDAD6CD, 0xC1BDB5, 0xA5A199, 0x89867E, 0x6F6B63, 0x56524B, 0x3D3A33, 0x27241D];
 pub const SLATE: Ramp = [0xF3F7FE, 0xE7EBF3, 0xD3D8E0, 0xB9BEC6, 0x9DA2A9, 0x82868E, 0x6B6F76, 0x4F5359, 0x373B41, 0x21242A];
 pub const GRAPHITE: Ramp = [0xF8F7F4, 0xECEBE8, 0xD9D7D4, 0xBFBDBB, 0xA3A19F, 0x878683, 0x6D6C69, 0x535250, 0x3B3A38, 0x1F1E1C];
+/// A cool, barely green grey with near-black ink: soft grey cards on a darker grey canvas, as in a
+/// desk of raised panels.
+pub const MIST: Ramp = [0xF5F6F5, 0xECEDEC, 0xDCDEDD, 0xC3C5C4, 0xA6A8A7, 0x8A8C8B, 0x6F7170, 0x555756, 0x3B3C3C, 0x242526];
 pub const INDIGO: Ramp = [0xF4F7FF, 0xE4EBFE, 0xC9D6FE, 0xA5BBFF, 0x7E9AFF, 0x5B7BFA, 0x3A4FD1, 0x3245AC, 0x202E84, 0x10175F];
 pub const SKY: Ramp = [0xF0F8FE, 0xDBEEFE, 0xB5DDFF, 0x8EC4F1, 0x6BA8D9, 0x4C93C9, 0x3071A1, 0x1E5780, 0x153F5E, 0x0C2A40];
 pub const CORAL: Ramp = [0xFFF4F1, 0xFFE4DE, 0xFEC9BD, 0xFFA28C, 0xEC7E65, 0xE2664B, 0xB1432C, 0x8D2E1A, 0x67200F, 0x441306];
@@ -23,8 +26,19 @@ pub const SAGE: Ramp = [0xEBFDE8, 0xDEF2DB, 0xCADFC6, 0xAEC5AB, 0x90AA8D, 0x6E8A
 pub const CRIMSON: Ramp = [0xFEF4F3, 0xFFE4E1, 0xFFC8C3, 0xFFA099, 0xF17771, 0xD95450, 0xC23B3B, 0x912727, 0x661A1A, 0x420F0F];
 
 /// The palette's colours by name, in their order.
-pub const ALL: [(&str, Ramp); 10] =
-    [("paper", PAPER), ("stone", STONE), ("slate", SLATE), ("graphite", GRAPHITE), ("indigo", INDIGO), ("sky", SKY), ("coral", CORAL), ("amber", AMBER), ("sage", SAGE), ("crimson", CRIMSON)];
+pub const ALL: [(&str, Ramp); 11] = [
+    ("paper", PAPER),
+    ("stone", STONE),
+    ("slate", SLATE),
+    ("graphite", GRAPHITE),
+    ("mist", MIST),
+    ("indigo", INDIGO),
+    ("sky", SKY),
+    ("coral", CORAL),
+    ("amber", AMBER),
+    ("sage", SAGE),
+    ("crimson", CRIMSON),
+];
 
 /// Step `step` (50, 100 … 900) of `ramp`.
 pub fn tone(ramp: Ramp, step: u16) -> Color {
@@ -33,7 +47,7 @@ pub fn tone(ramp: Ramp, step: u16) -> Color {
 }
 
 /// One of the palette's themes: a colour's ramp tints the sheet, the canvas and the text, and the
-/// accent is the step that suits it. Five are light and five dark.
+/// accent is the step that suits it. Six are light and five dark.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct PaletteTheme {
     /// What a settings file says: lower case.
@@ -50,13 +64,15 @@ const fn look(id: &'static str, name: &'static str, mode: Mode, tint: Ramp, acce
     PaletteTheme { id, name, mode, tint, accent }
 }
 
-/// Every theme, the five light ones first. Paper is [`Theme::light`] and Graphite [`Theme::dark`].
-pub const THEMES: [PaletteTheme; 10] = [
+/// Every theme, the six light ones first. Paper is [`Theme::light`] and Graphite [`Theme::dark`].
+pub const THEMES: [PaletteTheme; 11] = [
     look("paper", "Paper", Mode::Light, PAPER, (INDIGO, 600)),
     look("stone", "Stone", Mode::Light, STONE, (CORAL, 600)),
     look("sky", "Sky", Mode::Light, SKY, (SKY, 700)),
     look("coral", "Coral", Mode::Light, CORAL, (CORAL, 700)),
     look("amber", "Amber", Mode::Light, AMBER, (AMBER, 700)),
+    // Mist's one accent is its own ink: what is picked is raised and dark, not coloured.
+    look("mist", "Mist", Mode::Light, MIST, (MIST, 900)),
     look("slate", "Slate", Mode::Dark, SLATE, (SKY, 400)),
     look("graphite", "Graphite", Mode::Dark, GRAPHITE, (INDIGO, 400)),
     look("indigo", "Indigo", Mode::Dark, INDIGO, (INDIGO, 300)),
@@ -156,9 +172,9 @@ fn snap(c: Color) -> Color {
 /// How far a card's sheet stands off the canvas, as a contrast ratio.
 const DEPTH: f32 = 1.16;
 
-/// Paper, Stone, Slate and Graphite: greys with a hint of warmth or cold.
+/// Paper, Stone, Slate, Graphite and Mist: greys with a hint of warmth or cold.
 fn neutral(ramp: Ramp) -> bool {
-    [PAPER, STONE, SLATE, GRAPHITE].contains(&ramp)
+    [PAPER, STONE, SLATE, GRAPHITE, MIST].contains(&ramp)
 }
 
 /// The first colour along `steps` (blending between them) that stands `depth`:1 off `from`.
@@ -212,8 +228,8 @@ mod tests {
     }
 
     #[test]
-    fn five_light_five_dark_every_one_at_aa_with_depth() {
-        assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Light).count(), 5);
+    fn six_light_five_dark_every_one_at_aa_with_depth() {
+        assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Light).count(), 6);
         assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Dark).count(), 5);
         for (i, t) in THEMES.iter().enumerate() {
             assert_eq!(THEMES.iter().position(|o| o.id == t.id), Some(i), "{} twice", t.id);

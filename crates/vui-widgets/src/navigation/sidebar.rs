@@ -5,13 +5,10 @@
 
 use vui_core::{Fill, Spring, Tone};
 use vui_icons::Icon;
-use vui_runtime::{
-    Base, Builder, Div, Element, Focus, FocusGroup, IntoElement, Label, Parent, Radius, Role, Style, Styled, builder, column, label,
-    row, small,
-};
+use vui_runtime::{Base, Builder, Div, Element, Focus, FocusGroup, IntoElement, Label, Parent, Radius, Role, Style, Styled, builder, column, label, row, small};
 
-use crate::display::section_title;
 use crate::data::item::{Height, ItemWidget, Place, Spec};
+use crate::display::section_title;
 
 /// How wide a sidebar is unless told otherwise.
 pub const SIDEBAR_WIDTH: f32 = 240.0;
@@ -70,6 +67,29 @@ impl<M: 'static> NavItem<M> {
     pub fn detail(mut self, text: impl Into<String>) -> Self {
         self.widget.spec.detail = text.into();
         self
+    }
+
+    /// A count at the end of the line, in a small pill: how many the page holds.
+    pub fn count(mut self, n: usize) -> Self {
+        let selected = self.widget.spec.selected == Some(true);
+        self.widget.spec.detail = n.to_string();
+        self.widget.spec.detail_badge = Some(if selected { Fill::Tone(Tone::Text, 0.06) } else { Fill::Tone(Tone::Raised, 0.7) });
+        self
+    }
+
+    /// Marks the open page by raising its line off the card: a white tile with a soft shadow and the
+    /// ink colour, as a desk of panels does, in place of [`selected`](Self::selected)'s accent tint.
+    pub fn raised(mut self, selected: bool) -> Self {
+        let spec = &mut self.widget.spec;
+        spec.selected = Some(selected);
+        spec.weight = if selected { 500 } else { 400 };
+        spec.label_color = if selected { Tone::Text } else { Tone::Text2 }.into();
+        spec.icon_color = if selected { Tone::Text } else { Tone::Text2 }.into();
+        if let Some(badge) = &mut spec.detail_badge {
+            *badge = if selected { Fill::Tone(Tone::Text, 0.06) } else { Fill::Tone(Tone::Raised, 0.7) };
+        }
+        let item = self.bg(if selected { Fill::from(Tone::Raised) } else { Fill::NONE }).hover_bg(if selected { Fill::NONE } else { Tone::Hover.into() });
+        if selected { item.shadow(vui_core::Shadow::SOFT) } else { item }
     }
 
     pub fn trailing(mut self, icon: Icon) -> Self {

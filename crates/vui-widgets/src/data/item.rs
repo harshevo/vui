@@ -7,11 +7,12 @@ use std::rc::Rc;
 use vui_core::{Event, Fill, FontFamily, Size, TextLayout, TextRole, TextStyle, TextWrap, Theme, Tone, pt, size};
 use vui_icons::{Icon, Weight};
 use vui_runtime::layout::{Avail, Pair};
-use vui_runtime::{
-    AccessAction, AccessInfo, Base, Dirty, Env, EventCx, Focus, FocusBy, PaintCx, Role, TickCx, Widget, WidgetEvent, builder,
-};
+use vui_runtime::{AccessAction, AccessInfo, Base, Dirty, Env, EventCx, Focus, FocusBy, PaintCx, Role, TickCx, Widget, WidgetEvent, builder};
 
 use crate::display::icon::{ICON_SIZE, paint_icon, paint_spinner};
+
+/// Room either side of a count in its pill.
+const BADGE_PAD: f32 = 6.0;
 
 /// Space between the parts.
 const GAP: f32 = 8.0;
@@ -47,6 +48,8 @@ pub(crate) struct Spec {
     pub label_color: Fill,
     pub icon_color: Fill,
     pub detail_color: Fill,
+    /// Draws the detail as a count in a pill of this fill.
+    pub detail_badge: Option<Fill>,
     pub place: Place,
     pub height: Height,
     /// As wide as it is tall: a button with only an icon.
@@ -71,6 +74,7 @@ impl Spec {
             label_color: Tone::Text.into(),
             icon_color: Tone::Text2.into(),
             detail_color: Tone::Text3.into(),
+            detail_badge: None,
             place: Place::Center,
             height: Height::Control,
             square: false,
@@ -99,6 +103,12 @@ impl Spec {
         }
         style.wrap = TextWrap::None;
         style
+    }
+
+    /// The detail's width: its text, or the pill around it when it is a count.
+    fn detail_width(&self, layout: &TextLayout) -> f32 {
+        let (w, h) = (layout.size().w, layout.size().h);
+        if self.detail_badge.is_some() { (w + 2.0 * BADGE_PAD).max(h + 4.0) } else { w }
     }
 
     fn has_lead(&self) -> bool {
@@ -144,12 +154,11 @@ impl<M> ItemWidget<M> {
         let detail = (!spec.detail.is_empty()).then(|| fonts.layout_cached(&spec.detail, &spec.detail_style(theme), None));
         let lead = if spec.has_lead() { ICON_SIZE } else { 0.0 };
         let trail = if spec.trailing.is_some() { ICON_SIZE } else { 0.0 };
-        let widths = [lead, label.as_ref().map_or(0.0, |l| l.size().w), detail.as_ref().map_or(0.0, |l| l.size().w), trail];
+        let detail_w = detail.as_ref().map_or(0.0, |l| spec.detail_width(l));
+        let widths = [lead, label.as_ref().map_or(0.0, |l| l.size().w), detail_w, trail];
         let count = widths.iter().filter(|w| **w > 0.0).count();
         let width = widths.iter().sum::<f32>() + GAP * count.saturating_sub(1) as f32;
-        let height = [lead, label.as_ref().map_or(0.0, |l| l.size().h), detail.as_ref().map_or(0.0, |l| l.size().h), trail]
-            .into_iter()
-            .fold(0.0, f32::max);
+        let height = [lead, label.as_ref().map_or(0.0, |l| l.size().h), detail.as_ref().map_or(0.0, |l| l.size().h), trail].into_iter().fold(0.0, f32::max);
         Parts { label, detail, lead, trail, natural: size(width, height) }
     }
 
@@ -228,10 +237,17 @@ impl<M: 'static> Widget<M> for ItemWidget<M> {
             room -= parts.trail + GAP;
         }
         if let Some(detail) = &parts.detail {
-            let w = detail.size().w;
+            let w = spec.detail_width(detail);
             right -= w;
-            let y = snap(mid - detail.size().h / 2.0);
-            let at = pt(right.max(left), y);
+            let (tw, th) = (detail.size().w, detail.size().h);
+            if let Some(fill) = spec.detail_badge {
+                // A count sits in a pill as tall as the text and a little more, round at one digit.
+                let h = th + 4.0;
+                let pill = vui_core::rect(snap(right.max(left)), snap(mid - h / 2.0), w, h);
+                cx.fill_rounded(pill, vui_core::Corners::all(h / 2.0), fill);
+            }
+            let y = snap(mid - th / 2.0);
+            let at = pt(snap(right.max(left) + (w - tw) / 2.0), y);
             cx.text(detail.clone(), at, spec.detail_color);
             room -= w + GAP;
         }

@@ -16,6 +16,7 @@ vui-core = { path = "../vui-core" }
 vui-runtime = { path = "../vui-runtime" }
 
 [dev-dependencies]
+vui-icons = { path = "../vui-icons" }
 vui-render = { path = "../vui-render" }
 vui-widgets = { path = "../vui-widgets" }
 
