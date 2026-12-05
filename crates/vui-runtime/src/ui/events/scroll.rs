@@ -85,7 +85,7 @@ impl<M: 'static> Run<'_, M> {
             let node = node_at(self.root, &path[..k]);
             for axis in [Axis::Y, Axis::X] {
                 let Some(bar) = node.bar(axis) else { continue };
-                if node.scroll.bars.value() < 0.05 || !bar.thumb.inflate(3.0, 3.0).contains(pos) {
+                if node.bars_shown() < 0.05 || !bar.thumb.inflate(3.0, 3.0).contains(pos) {
                     continue;
                 }
                 let grab = match axis {

@@ -293,7 +293,7 @@ fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv
     }
 
     if node.eff.overflow == Overflow::Scroll {
-        let visible = node.scroll.bars.value().clamp(0.0, 1.0);
+        let visible = node.bars_shown();
         if visible > 0.01 {
             let color = palette.text_3.mul_alpha(0.8 * visible * alpha);
             for axis in [Axis::Y, Axis::X] {

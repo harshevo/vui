@@ -28,7 +28,7 @@ impl<M: 'static> Ui<M> {
             scroll_max: node.scroll.max,
             thumb_x: node.bar(Axis::X).map(|b| b.thumb),
             thumb_y: node.bar(Axis::Y).map(|b| b.thumb),
-            bars: node.scroll.bars.value(),
+            bars: node.bars_shown(),
         })
     }
 

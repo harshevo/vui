@@ -288,6 +288,9 @@ pub struct Style {
     pub follow_end: bool,
     /// How long the scrollbar thumb is.
     pub thumb: Thumb,
+    /// For a scroll container: its scrollbar stays up, faint, whenever there is more to scroll to,
+    /// rather than showing only while it scrolls.
+    pub show_scrollbar: bool,
     /// Drawn and clicked above everything else in the window, and not cut off by scrolling or
     /// clipping ancestors: menus and popovers.
     pub float: bool,
@@ -326,6 +329,7 @@ impl Default for Style {
             overflow: Overflow::Visible,
             follow_end: false,
             thumb: Thumb::Proportional,
+            show_scrollbar: false,
             float: false,
             grid: None,
             span: 1,

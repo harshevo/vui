@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use vui_core::{CursorIcon, Fill, Spring, Tone};
 use vui_icons::set;
-use vui_runtime::{Align, Breakpoint, Builder, Div, Element, Focus, FocusGroup, IntoChildren, IntoElement, Justify, Overflow, Parent, Role, Styled, Width, column, div, row, small};
+use vui_runtime::{Align, Breakpoint, Builder, Div, Element, Focus, FocusGroup, IntoChildren, IntoElement, Justify, Overflow, Parent, Role, SCROLLBAR_LANE, Styled, Width, column, div, row, small};
 
 use crate::display::icon::icon;
 
@@ -97,6 +97,8 @@ type Spec = (ColWidth, Justify, Option<Breakpoint>, Option<f32>);
 /// Space between columns, and padding at each end of a row.
 const GAP: f32 = 16.0;
 const ROW_HEIGHT: f32 = 40.0;
+/// How far rows fade out at the body's top or bottom edge while it scrolls on past it.
+const FADE: f32 = 16.0;
 
 fn sized<M: 'static>(cell: Div<M>, (width, align, hide, narrower): Spec) -> Div<M> {
     let cell = cell.justify(align).align_items(Align::Center).min_width(0.0);
@@ -132,7 +134,7 @@ pub fn data_table_banded<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl In
 fn table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item = TableRow<M>>, band: Option<f32>) -> Div<M> {
     let specs: Vec<Spec> = columns.iter().map(|c| (c.width, c.align, c.hide_below, c.hide_narrower)).collect();
     let bleed = band.unwrap_or(0.0);
-    let header = row().height(36.0).margin_x(-bleed).padding_x(GAP / 2.0 + bleed).gap(GAP).border(0.0, Fill::NONE).children(
+    let header = row().height(36.0).margin_x(-bleed).padding_x(GAP / 2.0 + bleed).padding_right(GAP / 2.0 + bleed + SCROLLBAR_LANE).gap(GAP).border(0.0, Fill::NONE).children(
         columns
             .into_iter()
             .map(|c| {
@@ -155,9 +157,11 @@ fn table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item 
             })
             .collect::<Vec<_>>(),
     );
-    // In a box too short for every row, the rows that fit show and the next is left out whole rather
-    // than cut through: the table gives way to what holds it.
-    let body = column().role(Role::List).focus_group(FocusGroup::vertical()).overflow(Overflow::Whole).children(
+    // In a box too short for every row, the rows scroll under the header, which stays: the bar stays
+    // up in a lane of its own, which the header leaves room for too, and the rows fade out at an edge
+    // with more past it, so a row the edge cuts reads as more to come. The table gives way to what
+    // holds it.
+    let body = column().role(Role::List).focus_group(FocusGroup::vertical()).overflow(Overflow::Scroll).show_scrollbar().fade_edges(FADE).children(
         rows.into_iter()
             .map(|r| {
                 let cells: Vec<Element<M>> = r

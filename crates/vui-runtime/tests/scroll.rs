@@ -288,3 +288,39 @@ fn a_float_takes_its_contents_height_however_little_room_its_parent_has() {
     assert_eq!(t.rect("menu").h, 90.0);
     assert_eq!(t.rect(2u32).y, 80.0);
 }
+
+#[test]
+fn a_kept_scrollbar_stays_up_faint_while_there_is_more_and_brightens_as_it_scrolls() {
+    let mut t = ui(200.0, 100.0);
+    t.view(list(10));
+    t.settle();
+    assert_eq!(t.inspect("list").bars, 0.0, "a plain bar shows only while the content moves");
+
+    let mut t = ui(200.0, 100.0);
+    t.view(list(10).show_scrollbar());
+    t.settle();
+    let rest = t.inspect("list").bars;
+    assert!(rest > 0.3 && rest < 0.8, "up but faint: {rest}");
+    let thumb = t.inspect("list").thumb_y.unwrap();
+    assert_eq!(t.rect(0u32).w, 200.0 - vui_runtime::SCROLLBAR_LANE, "the content leaves the bar a lane of its own");
+    assert!(t.rect(0u32).right() <= thumb.x, "nothing under the bar: {thumb:?}");
+    assert!(!t.ui.needs_frame(), "a bar at rest needs no frames");
+    t.wheel(pt(100.0, 50.0), 0.0, -30.0);
+    t.advance(0.15);
+    assert!(t.inspect("list").bars > rest, "brighter while it scrolls");
+    t.settle();
+    assert_eq!(t.inspect("list").bars, rest, "and faint again after");
+
+    // Grabbed and dragged like any bar.
+    let thumb = t.inspect("list").thumb_y.unwrap();
+    t.press(thumb.center());
+    t.move_to(pt(thumb.center().x, thumb.center().y + 20.0));
+    t.release(pt(thumb.center().x, thumb.center().y + 20.0));
+    t.settle();
+    assert!(scroll_y(&mut t) > 30.0, "{}", scroll_y(&mut t));
+
+    let mut t = ui(200.0, 400.0);
+    t.view(list(3).show_scrollbar());
+    t.settle();
+    assert_eq!(t.inspect("list").bars, 0.0, "nothing to scroll: no bar");
+}

@@ -137,3 +137,25 @@ fn an_alert_shows_its_title_and_detail() {
     let mut ui = lab();
     assert!(shows(&mut ui, "Careful") && shows(&mut ui, "This cannot be undone."));
 }
+
+#[test]
+fn a_table_in_a_short_box_scrolls_its_rows_under_its_header() {
+    use vui_core::pt;
+    use vui_runtime::{Builder, Styled};
+    let mut ui: TestUi<Msg> = TestUi::new(400.0, 400.0);
+    let table = || {
+        data_table(vec![table_column("Name"), table_column("Size").numeric()], (0..10).map(|i| table_row((label(format!("file {i}")), label("1 KB"))).key(format!("row-{i}"))))
+    };
+    ui.view(column().child(column().key("box").height(200.0).child(table())));
+    ui.settle();
+    let window = ui.rect("box");
+    let last = ui.rect("row-9");
+    assert!(last.y > window.bottom(), "the last row starts below the box: {last:?} {window:?}");
+    let first = ui.rect("row-0");
+    ui.wheel(pt(200.0, 150.0), 0.0, -5000.0).settle();
+    let moved = ui.rect("row-9");
+    assert!(moved.bottom() <= window.bottom() + 0.5, "scrolled to, it shows whole: {moved:?}");
+    assert!(ui.rect("row-0").y < first.y, "the rows moved");
+    let header = texts(&ui.scene());
+    assert!(header.iter().any(|t| t == "Name"), "the header stays");
+}

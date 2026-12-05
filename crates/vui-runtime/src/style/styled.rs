@@ -333,6 +333,14 @@ pub trait Styled: Sized {
         self
     }
 
+    /// For a scroll container: keep its scrollbar up, faint, whenever there is more to scroll to,
+    /// so the reader sees there is more and where they are in it; it brightens while it scrolls or
+    /// is under the pointer. Left out, the bar shows only while the content moves.
+    fn show_scrollbar(mut self) -> Self {
+        self.style_mut().show_scrollbar = true;
+        self
+    }
+
     /// Lays the children out in a grid with these columns: a count (`3`), a list of tracks
     /// (`[px(200.0), fr(1.0)]` via [`Columns::tracks`]), or [`Columns::fill`] for as many as fit.
     /// Children fill the cells left to right, top to bottom; the gaps come from `gap`, `gap_x` and

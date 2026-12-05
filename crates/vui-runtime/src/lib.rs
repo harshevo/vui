@@ -37,4 +37,9 @@ pub use style::{
     AUTO, Align, Axis, Columns, Direction, Edges, Grid, Justify, Len, Overflow, Position, Sides, Style, Styled, Thumb, Track, fr, pct, px,
 };
 pub use ui::{Inspect, Ui};
+
+/// The lane a kept scrollbar (`show_scrollbar`) runs in, at the side of its box: a scroll box that
+/// keeps its bar pads that side at least this much, so nothing it holds is drawn under the bar. A
+/// header over such a box pads its own side as much to stay lined up with it.
+pub const SCROLLBAR_LANE: f32 = 2.0 * node::BAR_INSET + node::BAR_WIDTH;
 pub use widget::{Dirty, Env, EventCx, Focus, FocusBy, PaintCx, TickCx, Widget, WidgetEvent};

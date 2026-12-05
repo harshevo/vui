@@ -32,7 +32,7 @@ const BARS: Spring = Spring::new(400.0, 40.0, 1.0);
 
 pub(crate) const BAR_WIDTH: f32 = 6.0;
 pub(crate) const BAR_WIDTH_HOT: f32 = 9.0;
-const BAR_INSET: f32 = 2.0;
+pub(crate) const BAR_INSET: f32 = 2.0;
 const BAR_MIN: f32 = 28.0;
 /// The shortest a fixed thumb gets, so it can still be grabbed in a short view.
 const BAR_FIXED_MIN: f32 = 16.0;
@@ -43,6 +43,8 @@ const FOLLOW_SLACK: f32 = 2.0;
 const SETTLE_HOLD: f32 = 0.6;
 /// Seconds the scrollbars stay up after the last scroll.
 const BAR_HOLD: f32 = 0.9;
+/// How visible a kept scrollbar is while nothing scrolls (`show_scrollbar`).
+pub(crate) const BAR_REST: f32 = 0.5;
 
 /// Hands out node ids.
 #[derive(Default)]
@@ -454,6 +456,14 @@ impl<M: 'static> Node<M> {
     /// True when `p` is on the node and not cut away by an ancestor.
     pub fn hit_self(&self, p: Point) -> bool {
         self.rect.contains(p) && self.clip.is_none_or(|c| c.contains(p))
+    }
+
+    /// How visible the scrollbars are, 0 to 1: up while the content moves, and for a container that
+    /// keeps its bar (`show_scrollbar`), never fainter than [`BAR_REST`] while there is more to scroll.
+    pub fn bars_shown(&self) -> f32 {
+        let moving = self.scroll.bars.value().clamp(0.0, 1.0);
+        let kept = self.eff.show_scrollbar && (self.scroll.max.x > 0.0 || self.scroll.max.y > 0.0);
+        if kept { moving.max(BAR_REST) } else { moving }
     }
 
     /// The scrollbar thumb on `axis`, if the node scrolls that way.

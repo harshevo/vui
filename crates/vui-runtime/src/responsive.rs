@@ -25,7 +25,7 @@
 //! style properties it sets; everything else comes from the element's own style, whatever order the
 //! calls were made in. When several rules match, later ones win.
 
-use crate::style::{Style, Styled};
+use crate::style::{Direction, Overflow, Style, Styled};
 
 /// A range of window widths in logical pixels: from `min`, up to but not including `max`.
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -167,7 +167,7 @@ macro_rules! properties {
 
 properties!(
     direction, hidden, position, width, height, min_width, min_height, max_width, max_height, aspect_ratio, padding, margin, inset, gap,
-    wrap, align_items, align_self, justify, grow, shrink, basis, overflow, follow_end, thumb, float, grid, span,
+    wrap, align_items, align_self, justify, grow, shrink, basis, overflow, follow_end, thumb, show_scrollbar, float, grid, span,
 );
 
 /// An element's own style with the rules that match a window `width` wide applied over it. Container
@@ -184,6 +184,15 @@ pub fn resolve_in(style: Style, rules: &[Rule], width: f32, room: Option<f32>) -
     let matches = |r: &&Rule| if r.container { room.is_some_and(|room| r.when.contains(room)) } else { r.when.contains(width) };
     for rule in rules.iter().filter(matches) {
         rule.apply(&mut out);
+    }
+    // A kept scrollbar has a lane of its own at the side it runs along, so nothing is drawn under
+    // it: the padding on that side is at least the lane.
+    if out.show_scrollbar && out.overflow == Overflow::Scroll {
+        let side = match out.direction {
+            Direction::Column => &mut out.padding.right,
+            Direction::Row => &mut out.padding.bottom,
+        };
+        *side = side.max(crate::SCROLLBAR_LANE);
     }
     out
 }
