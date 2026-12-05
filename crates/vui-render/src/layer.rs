@@ -49,6 +49,8 @@ pub(crate) struct LayerInstance {
     pub bend_from: [f32; 4],
     /// The side it hangs on (an [`vui_core::Edge::code`]), how far out, its bow, and 1 when bent.
     pub bend: [f32; 4],
+    /// How far in from the clip's top and bottom it fades in, in device pixels; 0 is a hard edge.
+    pub fade: [f32; 4],
 }
 
 impl LayerInstance {
@@ -75,6 +77,7 @@ impl LayerInstance {
             clip: layer.clip.map_or(NO_CLIP, |c| [s(c.x), s(c.y), s(c.w), s(c.h)]),
             bend_from: elastic.map_or([0.0; 4], |e| [s(e.from.x) - ox, s(e.from.y) - oy, s(e.from.right()) - ox, s(e.from.bottom()) - oy]),
             bend: elastic.map_or([0.0; 4], |e| [e.edge.code() as f32, e.out, e.bow, 1.0]),
+            fade: if layer.clip.is_some() { [s(layer.fade[0].max(0.0)), s(layer.fade[1].max(0.0)), 0.0, 0.0] } else { [0.0; 4] },
         })
     }
 }
@@ -265,4 +268,11 @@ fn make_texture(device: &wgpu::Device, format: wgpu::TextureFormat, size: (u32, 
     });
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     (texture, view)
+}
+
+/// How much of a layer shows at device row `py`, faded in over `fade` (top, bottom) from the clip's
+/// edges. The shader does the very same sums.
+pub(crate) fn faded(py: f32, clip: [f32; 4], fade: [f32; 4]) -> f32 {
+    let ramp = |d: f32, over: f32| if over > 0.0 { let t = (d / over).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) } else { 1.0 };
+    ramp(py - clip[1], fade[0]) * ramp(clip[1] + clip[3] - py, fade[1])
 }

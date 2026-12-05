@@ -25,6 +25,7 @@ struct Layer {
     clip: vec4<f32>,   // x, y, w, h in device pixels
     bend_from: vec4<f32>, // x0, y0, x1, y1: the elastic box at rest, in texels
     bend: vec4<f32>,      // x: the side it hangs on, y: how far out, z: its bow, w: 1 when bent
+    fade: vec4<f32>,      // x, y: how far in from the clip's top and bottom it fades in, device pixels
 };
 
 const PI: f32 = 3.14159265358979;
@@ -139,5 +140,18 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let col = mix(top, bottom, f.y);
     let cx = clamp(min(p.x - l.clip.x, l.clip.x + l.clip.z - p.x) + 0.5, 0.0, 1.0);
     let cy = clamp(min(p.y - l.clip.y, l.clip.y + l.clip.w - p.y) + 0.5, 0.0, 1.0);
-    return col * (l.inv_t.z * cx * cy * cover);
+    return col * (l.inv_t.z * cx * cy * cover * faded(p.y, l));
+}
+
+fn ramp(d: f32, over: f32) -> f32 {
+    if (over <= 0.0) {
+        return 1.0;
+    }
+    let t = clamp(d / over, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+// How much shows at row y, faded in from the clip's top and bottom: the CPU's `layer::faded`.
+fn faded(y: f32, l: Layer) -> f32 {
+    return ramp(y - l.clip.y, l.fade.x) * ramp(l.clip.y + l.clip.w - y, l.fade.y);
 }

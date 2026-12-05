@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use vui_core::{CursorIcon, Fill, Spring, Tone};
 use vui_icons::set;
-use vui_runtime::{Align, Breakpoint, Builder, Div, Element, Focus, FocusGroup, IntoChildren, IntoElement, Justify, Parent, Role, Styled, Width, column, div, row, small};
+use vui_runtime::{Align, Breakpoint, Builder, Div, Element, Focus, FocusGroup, IntoChildren, IntoElement, Justify, Overflow, Parent, Role, Styled, Width, column, div, row, small};
 
 use crate::display::icon::icon;
 
@@ -155,7 +155,9 @@ fn table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item 
             })
             .collect::<Vec<_>>(),
     );
-    let body = column().role(Role::List).focus_group(FocusGroup::vertical()).children(
+    // In a box too short for every row, the rows that fit show and the next is left out whole rather
+    // than cut through: the table gives way to what holds it.
+    let body = column().role(Role::List).focus_group(FocusGroup::vertical()).overflow(Overflow::Whole).children(
         rows.into_iter()
             .map(|r| {
                 let cells: Vec<Element<M>> = r
@@ -168,9 +170,10 @@ fn table<M: 'static>(columns: Vec<TableColumn<M>>, rows: impl IntoIterator<Item 
             })
             .collect::<Vec<_>>(),
     );
+    let header = header.shrink(0.0);
     match band {
-        Some(_) => column().role(Role::Group).children((header.bg(Tone::Wash), body)),
-        None => column().role(Role::Group).children((header, div().height(1.0).bg(Tone::Line), body)),
+        Some(_) => column().role(Role::Group).min_height(0.0).children((header.bg(Tone::Wash), body)),
+        None => column().role(Role::Group).min_height(0.0).children((header, div().height(1.0).shrink(0.0).bg(Tone::Line), body)),
     }
 }
 

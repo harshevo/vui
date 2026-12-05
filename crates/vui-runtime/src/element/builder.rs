@@ -167,6 +167,13 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// For a scroll box: its content fades out over `points` at the top or bottom edge while there is
+    /// more of it that way, so what runs on past the edge reads as more to come rather than cut off.
+    fn fade_edges(mut self, points: f32) -> Self {
+        self.base_mut().decor.fade_edges = points.max(0.0);
+        self
+    }
+
     /// Turns the keyboard focus ring off, for widgets that show focus themselves.
     fn focus_ring(mut self, on: bool) -> Self {
         self.base_mut().decor.focus_ring = on;

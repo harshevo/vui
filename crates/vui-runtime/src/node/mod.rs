@@ -550,7 +550,15 @@ impl<M: 'static> Node<M> {
                 continue;
             }
             // A floating element is above everything, so nothing it sits in cuts it off.
-            glide |= child.arrange(base, if child.eff.float { None } else { child_clip }, cx);
+            let clip = if child.eff.float {
+                None
+            } else if self.eff.overflow == Overflow::Whole && !holds(self.rect, Rect::from_origin_size(pt(base.x + child.layout.origin.x, base.y + child.layout.origin.y), child.layout.size)) {
+                // It would be cut: none of it shows.
+                Some(rect(at.x, at.y, 0.0, 0.0))
+            } else {
+                child_clip
+            };
+            glide |= child.arrange(base, clip, cx);
         }
         cx.inside = inside;
         glide
@@ -681,4 +689,10 @@ pub(crate) fn chain<'a, M: 'static>(root: &'a Node<M>, path: &[usize]) -> Vec<&'
         nodes.push(node);
     }
     nodes
+}
+
+/// Whether `inner` is inside `outer`, give or take half a point of rounding.
+fn holds(outer: Rect, inner: Rect) -> bool {
+    const SLACK: f32 = 0.5;
+    inner.x >= outer.x - SLACK && inner.y >= outer.y - SLACK && inner.x + inner.w <= outer.x + outer.w + SLACK && inner.y + inner.h <= outer.y + outer.h + SLACK
 }

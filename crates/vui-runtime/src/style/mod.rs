@@ -228,6 +228,10 @@ pub enum Overflow {
     Visible,
     /// Cut off at the box.
     Hidden,
+    /// Cut off at the box, and a child that would be cut is left out whole: neither drawn nor
+    /// reached by the pointer. A list in a box shorter than it shows the rows that fit, never half
+    /// of one at the foot. Like [`Overflow::Hidden`], the box can be made smaller than what it holds.
+    Whole,
     /// Cut off at the box and scrollable along the container's direction. Children are laid out at
     /// their natural size on that axis.
     Scroll,

@@ -277,3 +277,38 @@ fn a_label_sized_to_its_text_never_wraps_at_any_scale() {
         }
     }
 }
+
+#[test]
+fn a_box_that_keeps_children_whole_leaves_out_one_it_would_cut() {
+    let mut t = ui(200.0, 200.0);
+    let rows = (0..4).map(|i| div().key(format!("row{i}")).height(30.0).bg(Tone::Wash).on_click(Msg::Click("row"))).collect::<Vec<_>>();
+    t.view(column().child(column().key("list").height(80.0).overflow(vui_runtime::Overflow::Whole).children(rows)));
+    // Two rows fit in 80 points; the third would be cut at 60..90 and the fourth is outside.
+    let scene = t.scene();
+    let drawn: Vec<_> = quads(&scene).iter().map(|q| q.rect).collect();
+    assert_eq!(drawn, [rect(0.0, 0.0, 200.0, 30.0), rect(0.0, 30.0, 200.0, 30.0)]);
+    t.click(pt(100.0, 70.0));
+    assert!(t.messages().is_empty(), "the row left out can't be clicked");
+    t.click(pt(100.0, 40.0));
+    assert_eq!(t.messages(), [Msg::Click("row")]);
+}
+
+#[test]
+fn a_scroll_box_fades_its_content_where_there_is_more() {
+    let mut t = ui(200.0, 100.0);
+    let rows = (0..10).map(|i| div().key(format!("r{i}")).height(30.0).bg(Tone::Wash)).collect::<Vec<_>>();
+    t.view(column().child(column().key("list").height(100.0).overflow(vui_runtime::Overflow::Scroll).fade_edges(24.0).children(rows)));
+    let fade = |t: &mut TestUi<Msg>| {
+        t.scene().commands.iter().find_map(|c| match c {
+            Command::Layer(l) => Some(l.fade),
+            _ => None,
+        })
+    };
+    assert_eq!(fade(&mut t), Some([0.0, 24.0]), "at the top only the foot fades");
+    t.wheel(pt(100.0, 50.0), 0.0, -60.0);
+    t.settle();
+    assert_eq!(fade(&mut t), Some([24.0, 24.0]));
+    t.wheel(pt(100.0, 50.0), 0.0, -1000.0);
+    t.settle();
+    assert_eq!(fade(&mut t), Some([24.0, 0.0]), "at the end only the top fades");
+}

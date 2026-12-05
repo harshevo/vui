@@ -71,7 +71,18 @@ impl Diverging {
     }
 }
 
-/// Draws a diverging chart in `area`. Returns each row's rect.
+/// The rows that fit whole in `room` points, as a range of row numbers: all of them, or as many as fit
+/// from the top, or (with a `mark`) as many as fit around it. A row is never drawn cut in half.
+pub fn shown(len: usize, room: f32, mark: Option<usize>) -> std::ops::Range<usize> {
+    let fit = ((room.max(0.0) / ROW) + 1e-3).floor() as usize;
+    if fit >= len {
+        return 0..len;
+    }
+    let from = mark.map_or(0, |m| m.saturating_sub(fit / 2).min(len - fit));
+    from..from + fit
+}
+
+/// Draws a diverging chart in `area`, as many rows as fit whole. Returns each drawn row's rect.
 pub fn draw_diverging(canvas: &mut Canvas, chart: &Diverging, area: Rect, style: &VizStyle, reveal: f32, hover: Option<usize>) -> Vec<Rect> {
     let label_w = chart.rows.iter().map(|r| canvas.measure(&r.label, &style.label).w).fold(0.0, f32::max).min(area.w * 0.36) + 12.0;
     let text_w = chart.rows.iter().map(|r| canvas.measure(&r.text, &style.label_mono).w).fold(0.0, f32::max) + 8.0;
@@ -82,9 +93,10 @@ pub fn draw_diverging(canvas: &mut Canvas, chart: &Diverging, area: Rect, style:
     let zero = plot.x + plot.w * ((0.0 - lo) / span) as f32;
     let grow = eased(reveal);
     let mut rows = Vec::with_capacity(chart.rows.len());
-    canvas.quad(Quad::new(rect(zero - 0.5, area.y, 1.0, chart.rows.len() as f32 * ROW)).fill(style.line));
-    for (i, r) in chart.rows.iter().enumerate() {
-        let row = rect(area.x, area.y + i as f32 * ROW, area.w, ROW);
+    let range = shown(chart.rows.len(), area.h, None);
+    canvas.quad(Quad::new(rect(zero - 0.5, area.y, 1.0, range.len() as f32 * ROW)).fill(style.line));
+    for (k, (i, r)) in chart.rows.iter().enumerate().skip(range.start).take(range.len()).enumerate() {
+        let row = rect(area.x, area.y + k as f32 * ROW, area.w, ROW);
         let mid = row.y + ROW / 2.0;
         let lit = hover.is_none_or(|h| h == i);
         if hover == Some(i) {
@@ -157,7 +169,8 @@ impl Butterfly {
 /// The header row's height over a butterfly.
 const HEAD: f32 = 24.0;
 
-/// Draws a butterfly in `area`. Returns each row's rect.
+/// Draws a butterfly in `area`, as many rows as fit whole around the marked one. Returns each drawn
+/// row's rect.
 pub fn draw_butterfly(canvas: &mut Canvas, chart: &Butterfly, area: Rect, style: &VizStyle, reveal: f32, hover: Option<usize>) -> Vec<Rect> {
     let centre_w = chart.rows.iter().map(|r| canvas.measure(&r.label, &style.label_mono).w).fold(0.0, f32::max) + 28.0;
     let text_w = chart.rows.iter().flat_map(|r| [&r.left_text, &r.right_text]).map(|t| canvas.measure(t, &style.label_mono).w).fold(0.0, f32::max) + 8.0;
@@ -169,8 +182,9 @@ pub fn draw_butterfly(canvas: &mut Canvas, chart: &Butterfly, area: Rect, style:
     canvas.text(&chart.sides.0, &style.label, pt(area.x, area.y + HEAD / 2.0), HAnchor::Left, VAnchor::Middle, style.ink_2);
     canvas.text(&chart.sides.1, &style.label, pt(area.right(), area.y + HEAD / 2.0), HAnchor::Right, VAnchor::Middle, style.ink_2);
     let mut rows = Vec::with_capacity(chart.rows.len());
-    for (i, r) in chart.rows.iter().enumerate() {
-        let row = rect(area.x, area.y + HEAD + i as f32 * ROW, area.w, ROW);
+    let range = shown(chart.rows.len(), area.h - HEAD, chart.mark);
+    for (k, (i, r)) in chart.rows.iter().enumerate().skip(range.start).take(range.len()).enumerate() {
+        let row = rect(area.x, area.y + HEAD + k as f32 * ROW, area.w, ROW);
         let mid = row.y + ROW / 2.0;
         let lit = hover.is_none_or(|h| h == i);
         let marked = chart.mark == Some(i);
@@ -216,6 +230,15 @@ impl Rows {
 
     fn head(&self) -> f32 {
         if matches!(self, Rows::Butterfly(_)) { HEAD } else { 0.0 }
+    }
+
+    /// The rows drawn in a box `height` tall.
+    fn shown(&self, height: f32) -> std::ops::Range<usize> {
+        let mark = match self {
+            Rows::Diverging(_) => None,
+            Rows::Butterfly(b) => b.mark,
+        };
+        shown(self.len(), height - self.head(), mark)
     }
 
     fn describe(&self) -> String {
@@ -279,7 +302,8 @@ impl<M: 'static> Widget<M> for RowsWidget<M> {
         let head = self.data.head();
         let over = match event {
             WidgetEvent::Input(Event::PointerMoved { pos, .. }) if cx.content.contains(*pos) && pos.y >= cx.content.y + head => {
-                Some(((pos.y - cx.content.y - head) / ROW) as usize).filter(|i| *i < self.data.len())
+                let range = self.data.shown(cx.content.h);
+                Some(range.start + ((pos.y - cx.content.y - head) / ROW) as usize).filter(|i| range.contains(i))
             }
             WidgetEvent::Input(Event::PointerMoved { .. }) | WidgetEvent::HoverChanged(false) | WidgetEvent::Input(Event::PointerLeft) => None,
             _ => return false,
@@ -402,5 +426,20 @@ mod tests {
         assert_eq!((left.len(), right.len()), (2, 1));
         assert!((right[0].w / left[0].w - 2.0).abs() < 0.01, "80 is twice 40");
         assert!(left[0].right() < right[0].x, "the label column sits between them");
+    }
+
+    #[test]
+    fn only_rows_that_fit_whole_are_drawn() {
+        assert_eq!(shown(5, 5.0 * ROW, None), 0..5);
+        assert_eq!(shown(5, 3.9 * ROW, None), 0..3, "the fourth would be cut");
+        assert_eq!(shown(9, 3.0 * ROW, Some(6)), 5..8, "around the marked row");
+        assert_eq!(shown(9, 3.0 * ROW, Some(8)), 6..9, "kept inside the rows");
+        let fonts = Fonts::bundled_only();
+        let style = VizStyle::from_palette(&Theme::light().palette);
+        let chart = Diverging::new().row("a", 3.0, "3").row("b", 2.0, "2").row("c", 1.0, "1").sorted();
+        let mut canvas = Canvas::new(&fonts, 1.0);
+        let rows = draw_diverging(&mut canvas, &chart, rect(0.0, 0.0, 400.0, 2.5 * ROW), &style, 1.0, None);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(quads(canvas, style.up).len(), 2, "no bar for the row left out");
     }
 }

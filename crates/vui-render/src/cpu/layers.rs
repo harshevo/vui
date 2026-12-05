@@ -46,7 +46,7 @@ pub(crate) fn composite(dst: &mut Canvas, src: &Canvas, layer: &LayerCmd, scale:
             let col = mix(top, bottom, fy);
             let cx = ((px - clip[0]).min(clip[0] + clip[2] - px) + 0.5).clamp(0.0, 1.0);
             let cy = ((py - clip[1]).min(clip[1] + clip[3] - py) + 0.5).clamp(0.0, 1.0);
-            let k = opacity * cx * cy * cover;
+            let k = opacity * cx * cy * cover * crate::layer::faded(py, clip, l.fade);
             dst.blend(x, y, col.map(|v| v * k));
         }
     }

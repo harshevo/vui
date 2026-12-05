@@ -135,6 +135,8 @@ pub struct Decor {
     pub opacity: f32,
     /// Draw the focus ring when the element has keyboard focus.
     pub focus_ring: bool,
+    /// For a scroll box: how far, in points, its content fades out at an edge it can scroll past.
+    pub fade_edges: f32,
     /// Scales, turns and moves the element as it is drawn; layout ignores it.
     pub transform: Transform,
     /// Keyframes run over the element's opacity and transform.
@@ -160,6 +162,7 @@ impl Default for Decor {
             radius: Radius::None,
             opacity: 1.0,
             focus_ring: true,
+            fade_edges: 0.0,
             transform: Transform::IDENTITY,
             motion: None,
         }

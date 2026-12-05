@@ -130,9 +130,21 @@ fn paint_node<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEn
             opacity: 1.0,
             clip: node.clip,
             elastic: sliding.map(|(edge, s)| Elastic::new(rect, edge, s.value(), s.velocity())),
+            fade: [0.0; 2],
             commands,
         })));
     }
+}
+
+/// How far a scroll box's content fades in from its top and bottom edges: where it can scroll on that
+/// way, as far as it asks and no further than there is to scroll.
+fn edge_fade<M: 'static>(node: &Node<M>) -> [f32; 2] {
+    let want = node.decor.fade_edges;
+    if want <= 0.0 || node.eff.overflow != Overflow::Scroll {
+        return [0.0; 2];
+    }
+    let (at, max) = (node.scroll.offset().y, node.scroll.max.y);
+    [want.min(at.max(0.0)), want.min((max - at).max(0.0))]
 }
 
 /// Where a node and what it draws inside can reach: its box, and its children's unless it clips
@@ -251,12 +263,19 @@ fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv
         }
         node.widget.paint(&*node.state, &mut look.cx(scene, pe));
     }
+    // A scroll box that fades its edges draws what it holds into a layer faded where there is more.
+    let fade = edge_fade(node);
+    let start = scene.commands.len();
     for child in &node.children {
         if child.eff.float {
             later.floats.push((child, alpha));
         } else {
             paint_node(child, scene, pe, alpha, later, false);
         }
+    }
+    if fade != [0.0; 2] && scene.commands.len() > start {
+        let commands = scene.commands.split_off(start);
+        scene.push(Command::Layer(Box::new(LayerCmd { bounds: rect, transform: vui_core::Affine::IDENTITY, opacity: 1.0, clip: inner_clip, elastic: None, fade, commands })));
     }
     if !on_screen {
         return;

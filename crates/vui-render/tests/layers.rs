@@ -10,7 +10,7 @@ fn render(scene: &Scene) -> Image {
 }
 
 fn layer(bounds: Rect, transform: Affine, opacity: f32, commands: Vec<Command>) -> Command {
-    Command::Layer(Box::new(LayerCmd { bounds, transform, opacity, clip: None, elastic: None, commands }))
+    Command::Layer(Box::new(LayerCmd { bounds, transform, opacity, clip: None, elastic: None, fade: [0.0; 2], commands }))
 }
 
 fn square(r: Rect, color: Color) -> Command {
@@ -79,6 +79,7 @@ fn layers_nest_and_clip() {
         opacity: 1.0,
         clip: Some(rect(0.0, 0.0, 30.0, 60.0)),
         elastic: None,
+        fade: [0.0; 2],
         commands: vec![square(r, Color::rgb(1.0, 0.0, 0.0))],
     })));
     let img = render(&s);
@@ -135,7 +136,7 @@ fn the_gpu_and_the_cpu_agree_on_layers() {
 
 fn elastic(bounds: Rect, from: Rect, edge: Edge, out: f32, bow: f32, commands: Vec<Command>) -> Command {
     let elastic = Some(Elastic { from, edge, out, bow });
-    Command::Layer(Box::new(LayerCmd { bounds, transform: Affine::IDENTITY, opacity: 1.0, clip: None, elastic, commands }))
+    Command::Layer(Box::new(LayerCmd { bounds, transform: Affine::IDENTITY, opacity: 1.0, clip: None, elastic, fade: [0.0; 2], commands }))
 }
 
 #[test]
@@ -189,6 +190,47 @@ fn the_gpu_and_the_cpu_agree_on_elastic_layers() {
     }
     let res = Resources { fonts: Fonts::bundled_only(), images: Default::default() };
     let scene = elastic_sheet();
+    let gpu = renderer_for(&res).render_to_image(&scene).unwrap();
+    let cpu = render_cpu(&scene, &res);
+    let worst = gpu.rgba.iter().zip(&cpu.rgba).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
+    assert!(worst <= 2, "largest difference {worst}");
+}
+
+/// A tall black box in a layer clipped to 100 points, fading over 20 at the top and 40 at the bottom.
+fn fading() -> Scene {
+    let mut s = Scene::new(size(40.0, 120.0), 1.0).with_clear(Color::WHITE);
+    let clip = rect(0.0, 10.0, 40.0, 100.0);
+    s.push(Command::Layer(Box::new(LayerCmd {
+        bounds: rect(0.0, 0.0, 40.0, 120.0),
+        transform: Affine::IDENTITY,
+        opacity: 1.0,
+        clip: Some(clip),
+        elastic: None,
+        fade: [20.0, 40.0],
+        commands: vec![square(rect(0.0, 0.0, 40.0, 120.0), Color::BLACK)],
+    })));
+    s
+}
+
+#[test]
+fn a_layer_fades_in_from_its_clips_edges() {
+    let img = render(&fading());
+    let dark = |y: u32| 255 - img.pixel(20, y)[0] as i32;
+    assert!(dark(5) == 0 && dark(115) == 0, "nothing outside the clip");
+    assert!(dark(11) < 20, "all but gone at the top edge: {}", dark(11));
+    assert!(dark(60) > 250, "whole in the middle");
+    assert!(dark(31) > 250 && dark(70) > 250, "whole past each fade");
+    assert!(dark(20) < dark(28) && dark(100) < dark(80), "it ramps");
+    assert!(dark(108) < 20, "all but gone at the bottom edge: {}", dark(108));
+}
+
+#[test]
+fn the_gpu_and_the_cpu_agree_on_a_fade() {
+    if try_shared_gpu().is_none() {
+        return;
+    }
+    let res = Resources { fonts: Fonts::bundled_only(), images: Default::default() };
+    let scene = fading();
     let gpu = renderer_for(&res).render_to_image(&scene).unwrap();
     let cpu = render_cpu(&scene, &res);
     let worst = gpu.rgba.iter().zip(&cpu.rgba).map(|(a, b)| (*a as i32 - *b as i32).abs()).max().unwrap();
