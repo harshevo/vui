@@ -324,3 +324,25 @@ fn a_kept_scrollbar_stays_up_faint_while_there_is_more_and_brightens_as_it_scrol
     t.settle();
     assert_eq!(t.inspect("list").bars, 0.0, "nothing to scroll: no bar");
 }
+
+/// A scroll box whose rows are shorter than it shares what is left with the rows that grow, as CSS
+/// does, so a page's last card can reach the window's edge; rows taller than it keep their sizes and
+/// scroll.
+#[test]
+fn growing_rows_fill_a_scroll_box_until_they_need_to_scroll() {
+    let page = |least: f32| {
+        column().key("list").overflow(Overflow::Scroll).gap(10.0).children((
+            div().key("top").height(30.0).shrink(0.0),
+            div().key("fill").grow(1.0).basis(0.0).min_height(least).shrink(0.0),
+        ))
+    };
+    let mut t = ui(200.0, 100.0);
+    t.view(page(20.0));
+    assert_eq!(t.rect("fill").h, 60.0, "what is left of the box after the top and the gap");
+    t.wheel(pt(100.0, 50.0), 0.0, -5000.0).settle();
+    assert_eq!(scroll_y(&mut t), 0.0, "nothing to scroll");
+    t.view(page(150.0));
+    assert_eq!(t.rect("fill").h, 150.0, "too tall for the box: its least, and the box scrolls");
+    t.wheel(pt(100.0, 50.0), 0.0, -5000.0).settle();
+    assert_eq!(scroll_y(&mut t), 90.0, "30, a gap of 10 and 150 in a box of 100");
+}

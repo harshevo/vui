@@ -241,8 +241,10 @@ pub(crate) fn flex<C, N: LayoutNode<C>>(node: &mut N, cx: &mut C, input: &Layout
         _ => natural_main,
     };
     let own_main = own.known.get(main).unwrap_or_else(|| clamp_size(fitted_main + pad_main, own.min.get(main), own.max.get(main)));
-    // Room the items share out. A scroll container shares none: its content keeps its natural size.
-    let flex_main = if scrolls { natural_main } else { (own_main - pad_main).max(0.0) };
+    // Room the items share out. A scroll container's content keeps its natural size when that runs
+    // past the box, and scrolls; when it is shorter, growing items share what is left of the box, as
+    // in CSS, so a page's last row can reach the window's edge.
+    let flex_main = if scrolls { natural_main.max(own_main - pad_main) } else { (own_main - pad_main).max(0.0) };
 
     let mut lines = break_lines(&items, wrap, flex_main);
     for range in &lines {
