@@ -175,3 +175,25 @@ fn zones_widen_the_range_they_are_in_view_of_and_run_off_the_right() {
     assert!(lo > 1.0, "the zone out of view doesn't");
     assert_eq!(c.min_span(), 4.0, "zones leave zooming to the line");
 }
+
+#[test]
+fn washes_say_their_value_take_no_part_in_the_range_and_quiet_layers_stay_out_of_the_probe() {
+    let style = crate::style::VizStyle::from_palette(&vui_core::Theme::light().palette);
+    let chart = Chart::new()
+        .washes("Holding added", &[Wash { x0: 0.0, x1: 5.0, value: 1.5 }, Wash { x0: 5.0, x1: 10.0, value: -0.5 }])
+        .line("Crowd", &ramp(11))
+        .opacity(0.3)
+        .unprobed()
+        .line("Price", &ramp(11))
+        .step("Holding", &[(0.0, 20.0), (5.0, 21.5), (10.0, 21.0)])
+        .strip();
+    let (lo, hi) = chart.y_extent(Panel::Main, (0.0, 10.0), 5);
+    assert!(lo >= 90.0 && hi <= 120.0, "the washes leave the range to the prices: {lo} {hi}");
+    assert_eq!(chart.layers[3].panel, Panel::Strip);
+    assert_eq!(chart.layers[1].opacity, 0.3);
+    let p = probe(&chart, &style, 6.0).unwrap();
+    let names: Vec<&str> = p.rows.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["Holding added", "Price", "Holding"], "the crowd is left out");
+    assert_eq!((p.rows[0].value.as_str(), p.rows[0].color), ("-0.5", style.down), "the wash under the pointer, in red");
+    assert_eq!(probe(&chart, &style, 1.0).unwrap().rows[0].color, style.up);
+}

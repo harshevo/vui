@@ -80,6 +80,16 @@ pub struct Zone {
     pub high: f64,
 }
 
+/// A stretch of x washed from the top of the main panel to its bottom in the market's green for a
+/// `value` above zero or its red below, the stronger the further from zero: what a holder did over
+/// a quarter, behind the prices of that quarter.
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub struct Wash {
+    pub x0: f64,
+    pub x1: f64,
+    pub value: f64,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Mark {
     Line {
@@ -106,6 +116,8 @@ pub enum Mark {
     Candles(Vec<Candle>),
     /// Boxes and levels over the data, such as price zones on a market chart.
     Zones(Vec<Zone>),
+    /// Stretches of x washed green or red the whole height of the panel.
+    Washes(Vec<Wash>),
 }
 
 /// Which strip of the chart a layer sits in.
@@ -116,6 +128,9 @@ pub enum Panel {
     Strip,
 }
 
+/// How thick a line is drawn unless [`Chart::weight`] says otherwise.
+pub const LINE: f32 = 1.5;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     pub name: String,
@@ -123,6 +138,12 @@ pub struct Layer {
     pub ink: Ink,
     pub panel: Panel,
     pub format: Option<Format>,
+    /// How much of its ink shows, 0 to 1: a crowd of faint lines under the one that matters.
+    pub opacity: f32,
+    /// Whether the probe lists it. A crowd of lines would make a list nobody reads.
+    pub probed: bool,
+    /// How thick its line is drawn, in points: a crowd thin, the line that matters bold.
+    pub weight: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -192,6 +213,9 @@ impl Chart {
             ink,
             panel,
             format: None,
+            opacity: 1.0,
+            probed: true,
+            weight: LINE,
         });
         self
     }
@@ -351,6 +375,48 @@ impl Chart {
             .collect();
         zones.sort_by(|a, b| a.x0.total_cmp(&b.x0));
         self.push(name, Mark::Zones(zones), Ink::Accent, Panel::Main)
+    }
+
+    /// Stretches of x washed green above zero and red below, the whole height of the main panel,
+    /// behind what is drawn after them. They take no part in the vertical range; the probe says the
+    /// value of the one under the pointer.
+    pub fn washes(self, name: &str, washes: &[Wash]) -> Chart {
+        let mut washes: Vec<Wash> = washes.iter().copied().filter(|w| w.x0.is_finite() && w.x1.is_finite() && w.value.is_finite() && w.x1 > w.x0).collect();
+        washes.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+        self.push(name, Mark::Washes(washes), Ink::Auto, Panel::Main)
+    }
+
+    /// Moves the most recently added layer into the strip under the main panel, with the strip's own
+    /// vertical scale: a holding under its prices, volume under candles.
+    pub fn strip(mut self) -> Chart {
+        if let Some(l) = self.layers.last_mut() {
+            l.panel = Panel::Strip;
+        }
+        self
+    }
+
+    /// How much of the most recently added layer's ink shows, 0 to 1.
+    pub fn opacity(mut self, opacity: f32) -> Chart {
+        if let Some(l) = self.layers.last_mut() {
+            l.opacity = opacity.clamp(0.0, 1.0);
+        }
+        self
+    }
+
+    /// How thick the most recently added layer's line is drawn, in points (1.5 unless set).
+    pub fn weight(mut self, weight: f32) -> Chart {
+        if let Some(l) = self.layers.last_mut() {
+            l.weight = weight.clamp(0.5, 6.0);
+        }
+        self
+    }
+
+    /// Leaves the most recently added layer out of the probe: one of a crowd of lines.
+    pub fn unprobed(mut self) -> Chart {
+        if let Some(l) = self.layers.last_mut() {
+            l.probed = false;
+        }
+        self
     }
 
     /// Sets how the most recently added layer is painted.
@@ -515,6 +581,7 @@ impl Mark {
             Mark::Band { rows } => rows.iter().map(|r| r.0).collect(),
             Mark::Candles(c) => c.iter().map(|c| c.x).collect(),
             Mark::Zones(z) => z.iter().map(|z| z.x0).collect(),
+            Mark::Washes(w) => w.iter().map(|w| w.x0).collect(),
         }
     }
 
@@ -534,6 +601,7 @@ impl Mark {
                     .fold(f64::NEG_INFINITY, f64::max);
                 (z.first()?.x0, last)
             }
+            Mark::Washes(w) => (w.first()?.x0, w.iter().map(|w| w.x1).fold(f64::NEG_INFINITY, f64::max)),
         };
         Some((first, last))
     }
@@ -541,7 +609,7 @@ impl Mark {
     /// The smallest gap between neighbouring x values: how wide a bar or candle may be.
     pub(crate) fn spacing(&self) -> f64 {
         // Zones have no step of their own; they leave zooming to the data under them.
-        if matches!(self, Mark::Zones(_)) {
+        if matches!(self, Mark::Zones(_) | Mark::Washes(_)) {
             return f64::INFINITY;
         }
         let xs = self.xs();
@@ -579,6 +647,7 @@ impl Mark {
                     .filter(|z| z.x0 <= x.1 && z.x1 >= x.0)
                     .flat_map(|z| [z.low, z.high]),
             ),
+            Mark::Washes(_) => None,
         }
     }
 }

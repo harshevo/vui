@@ -5,7 +5,7 @@ use vui_core::{Fonts, Point, Quad, Rect, pt, rect};
 
 use super::bars::{Segment, draw_bars, per_unit};
 use super::decimate::extremes;
-use super::{Candle, Chart, Dot, Layer, Mark, Panel, Tag, Zone, within};
+use super::{Candle, Chart, Dot, Layer, Mark, Panel, Tag, Wash, Zone, within};
 use crate::canvas::{Canvas, HAnchor, VAnchor};
 use crate::format::Format;
 use crate::scale::{Linear, nice_ticks, time_ticks};
@@ -126,7 +126,7 @@ pub fn draw(
             panel.w * shown,
             panel.h + 6.0,
         )));
-        let color = layer.ink.resolve(style, i);
+        let color = layer.ink.resolve(style, i).mul_alpha(layer.opacity);
         marks(canvas, chart, i, &stacks, &d.x, &y, color, style);
     }
     canvas.set_clip(None);
@@ -168,9 +168,10 @@ fn axes(canvas: &mut Canvas, chart: &Chart, d: &Drawn, view: &View, style: &VizS
         )
         .last()
         .copied();
+        let format = chart.layers.iter().find(|l| l.panel == Panel::Strip).and_then(|l| l.format).unwrap_or(Format::Si);
         if let Some(t) = top {
             canvas.text(
-                &Format::Si.apply(t),
+                &format.apply(t),
                 &style.label,
                 pt(strip.x - 8.0, y.map(t).max(strip.y)),
                 HAnchor::Right,
@@ -276,7 +277,7 @@ fn marks(
             dashed,
         } => {
             let thin = extremes(within(points, |p| p.0, view), x);
-            line(canvas, &screen(&thin, x, y), *step, *dashed, color);
+            line(canvas, &screen(&thin, x, y), *step, *dashed, color, layer.weight);
         }
         Mark::Area { points, base } => {
             let thin = extremes(within(points, |p| p.0, view), x);
@@ -284,7 +285,7 @@ fn marks(
             let floor = y.map(*base);
             let lower: Vec<Point> = upper.iter().map(|p| pt(p.x, floor)).collect();
             canvas.vector().band(&upper, &lower, color.mul_alpha(0.14));
-            line(canvas, &upper, false, false, color);
+            line(canvas, &upper, false, false, color, layer.weight);
         }
         Mark::Bars { points, base } => draw_bars(
             canvas,
@@ -304,10 +305,11 @@ fn marks(
             let upper: Vec<Point> = shown.iter().map(|r| pt(x.map(r.0), y.map(r.2))).collect();
             let lower: Vec<Point> = shown.iter().map(|r| pt(x.map(r.0), y.map(r.1))).collect();
             canvas.vector().band(&upper, &lower, color.mul_alpha(0.16));
-            line(canvas, &upper, false, false, color.mul_alpha(0.4));
-            line(canvas, &lower, false, false, color.mul_alpha(0.4));
+            line(canvas, &upper, false, false, color.mul_alpha(0.4), layer.weight);
+            line(canvas, &lower, false, false, color.mul_alpha(0.4), layer.weight);
         }
         Mark::Zones(zones) => boxes(canvas, zones, view, x, y, color),
+        Mark::Washes(washes) => washed(canvas, washes, view, x, y, style, layer.format.unwrap_or(Format::Auto)),
         Mark::Candles(rows) => candles(
             canvas,
             within(rows, |c| c.x, view),
@@ -325,11 +327,11 @@ fn screen(points: &[(f64, f64)], x: &Linear, y: &Linear) -> Vec<Point> {
     points.iter().map(|p| pt(x.map(p.0), y.map(p.1))).collect()
 }
 
-fn line(canvas: &mut Canvas, points: &[Point], step: bool, dashed: bool, color: vui_core::Color) {
+fn line(canvas: &mut Canvas, points: &[Point], step: bool, dashed: bool, color: vui_core::Color, weight: f32) {
     if points.len() < 2 {
         return;
     }
-    let mut stroke = Stroke::new(1.5).join(Join::Round).cap(Cap::Round);
+    let mut stroke = Stroke::new(weight).join(Join::Round).cap(Cap::Round);
     if dashed {
         stroke = stroke.dashed(&[5.0, 4.0], 0.0);
     }
@@ -469,6 +471,28 @@ fn tagged(
 }
 
 /// Each zone in view as a washed box with an outline, cut to the view; a level as a dashed line.
+/// Each wash the whole height of the panel, as strong as its share of the largest.
+/// Each wash the panel's height, stronger the larger its value, with its value written at its top
+/// in its own colour where the stretch is wide enough to hold it.
+fn washed(canvas: &mut Canvas, washes: &[Wash], view: (f64, f64), x: &Linear, y: &Linear, style: &VizStyle, format: Format) {
+    let most = washes.iter().map(|w| w.value.abs()).fold(0.0, f64::max);
+    if most <= 0.0 {
+        return;
+    }
+    let (top, bottom) = (y.range.0.min(y.range.1), y.range.0.max(y.range.1));
+    for w in washes.iter().filter(|w| w.x0 <= view.1 && w.x1 >= view.0 && w.value != 0.0) {
+        let (left, right) = (x.map(w.x0.max(view.0)), x.map(w.x1.min(view.1)));
+        let (left, width) = (left.min(right), (right - left).abs().max(1.0));
+        let strength = 0.05 + 0.15 * (w.value.abs() / most) as f32;
+        let color = if w.value < 0.0 { style.down } else { style.up };
+        canvas.quad(Quad::new(rect(left, top, width, bottom - top)).fill(color.mul_alpha(strength)));
+        let text = format.apply(w.value);
+        if canvas.measure(&text, &style.label).w + 12.0 <= width {
+            canvas.text(&text, &style.label, pt(left + width / 2.0, top + 6.0), HAnchor::Center, VAnchor::Top, color);
+        }
+    }
+}
+
 fn boxes(
     canvas: &mut Canvas,
     zones: &[Zone],

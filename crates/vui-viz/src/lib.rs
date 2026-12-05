@@ -18,7 +18,7 @@ pub mod treemap;
 
 pub use bar_list::{BarList, BarListView, bar_list, draw_bar_list};
 pub use canvas::{Canvas, HAnchor, VAnchor, paint};
-pub use chart::{BarLayout, Candle, Chart, ChartView, Dot, Layer, Mark, Panel, Tag, Zone, chart, indexed};
+pub use chart::{BarLayout, Candle, Chart, ChartView, Dot, Layer, Mark, Panel, Tag, Wash, Zone, chart, indexed};
 pub use diverging::{Butterfly, Diverging, Rows, RowsView, butterfly, diverging, draw_butterfly, draw_diverging, rows_chart};
 pub use format::Format;
 pub use graph::{GraphData, GraphView, graph_view};

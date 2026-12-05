@@ -347,3 +347,33 @@ fn bad_points_are_not_tagged() {
         other => panic!("{other:?}"),
     }
 }
+
+#[test]
+fn washes_write_their_value_where_they_have_room_and_the_strip_writes_its_unit() {
+    let d = days(120);
+    let (x0, x1) = (d[0].0, d[119].0);
+    let mid = (x0 + x1) / 2.0;
+    let chart = Chart::new()
+        .time()
+        .y_format(Format::Price)
+        .washes(
+            "stake change",
+            &[
+                Wash { x0, x1: mid, value: 1.71 },
+                Wash { x0: mid, x1: mid + 86_400.0, value: -0.4 },
+            ],
+        )
+        .format(Format::Signed(2, "pp"))
+        .line("price", &d.iter().map(|p| (p.0, p.1 * 10.0)).collect::<Vec<_>>())
+        .step("stake", &[(x0, 42.0), (x1, 44.0)])
+        .weight(2.0)
+        .format(Format::PercentPoints(0))
+        .strip();
+    assert_eq!(chart.layers[2].weight, 2.0);
+    assert_eq!(chart.layers[1].weight, crate::chart::LINE);
+    let text = drawn_text(&chart, 640.0, 360.0);
+    assert!(text.iter().any(|t| t == "+1.71 pp"), "the wide wash says its value: {text:?}");
+    assert!(!text.iter().any(|t| t == "−0.40 pp"), "a day's wash is too narrow to");
+    assert!(text.iter().any(|t| t.ends_with('%')), "the strip's axis is in its layer's unit: {text:?}");
+    assert!(text.iter().any(|t| t.contains(',')), "prices of a thousand are grouped, not shortened: {text:?}");
+}

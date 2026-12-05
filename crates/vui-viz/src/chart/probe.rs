@@ -58,6 +58,7 @@ impl Mark {
             Mark::Tags(_) => None,
             // Zones span time; the probe reads the data under them.
             Mark::Zones(_) => None,
+            Mark::Washes(_) => None,
         }
     }
 }
@@ -70,7 +71,7 @@ pub fn probe(chart: &Chart, style: &VizStyle, x: f64) -> Option<Probe> {
         .filter_map(|l| l.mark.nearest_x(x))
         .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))?;
     let mut rows = Vec::new();
-    for (i, layer) in chart.layers.iter().enumerate() {
+    for (i, layer) in chart.layers.iter().enumerate().filter(|(_, l)| l.probed) {
         let fmt = layer.format.unwrap_or(chart.y_format);
         let color = layer.ink.resolve(style, i);
         let slot = layer.mark.spacing() / 2.0 + f64::EPSILON;
@@ -129,6 +130,17 @@ pub fn probe(chart: &Chart, style: &VizStyle, x: f64) -> Option<Probe> {
                         name: layer.name.clone(),
                         value: format!("{} – {}", fmt.apply(low), fmt.apply(high)),
                         color,
+                        panel: layer.panel,
+                        y: None,
+                    });
+                }
+            }
+            Mark::Washes(washes) => {
+                if let Some(w) = washes.iter().find(|w| w.x0 <= at && at < w.x1) {
+                    rows.push(Row {
+                        name: layer.name.clone(),
+                        value: fmt.apply(w.value),
+                        color: if w.value < 0.0 { style.down } else { style.up },
                         panel: layer.panel,
                         y: None,
                     });

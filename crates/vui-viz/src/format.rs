@@ -53,6 +53,12 @@ pub enum Format {
     Money(&'static str),
     /// A UTC timestamp in seconds as `12 Mar 2024`.
     Date,
+    /// Signed with this many decimals and a unit after it: `+1.20 pp`, `−0.45 pp`, `+12.5%`. The minus
+    /// is the typographic one, so the figures line up.
+    Signed(usize, &'static str),
+    /// A price: whole and grouped by thousands from 100 up (`1,100`), to two places under it
+    /// (`48.25`), never shortened, so one axis of prices reads in one unit.
+    Price,
 }
 
 impl Format {
@@ -72,6 +78,36 @@ impl Format {
                 }
             }
             Format::Date => date(v as i64),
+            Format::Signed(d, unit) => {
+                let body = format!("{:.d$}", v.abs());
+                let sign = if body.trim_start_matches(['0', '.']).is_empty() {
+                    ""
+                } else if v < 0.0 {
+                    "−"
+                } else {
+                    "+"
+                };
+                let gap = if unit.is_empty() || unit.starts_with('%') {
+                    ""
+                } else {
+                    " "
+                };
+                format!("{sign}{body}{gap}{unit}")
+            }
+            Format::Price => {
+                if v.abs() < 100.0 {
+                    return trim(&format!("{v:.2}"));
+                }
+                let whole = format!("{:.0}", v.abs());
+                let mut out = String::new();
+                for (i, c) in whole.chars().enumerate() {
+                    if i > 0 && (whole.len() - i) % 3 == 0 {
+                        out.push(',');
+                    }
+                    out.push(c);
+                }
+                if v < 0.0 { format!("-{out}") } else { out }
+            }
         }
     }
 }
@@ -188,5 +224,31 @@ mod tests {
         assert_eq!(Format::Date.apply(1_000_000_000.0), "9 Sep 2001");
         assert_eq!(date_time(1_000_000_000), "9 Sep 2001, 01:46");
         assert_eq!(date(-86_400), "31 Dec 1969");
+    }
+}
+
+#[cfg(test)]
+mod signed_tests {
+    use super::Format;
+
+    #[test]
+    fn prices_are_grouped_and_never_shortened() {
+        assert_eq!(Format::Price.apply(1100.0), "1,100");
+        assert_eq!(Format::Price.apply(950.4), "950");
+        assert_eq!(Format::Price.apply(1_234_567.8), "1,234,568");
+        assert_eq!(Format::Price.apply(48.25), "48.25");
+        assert_eq!(Format::Price.apply(48.0), "48");
+    }
+
+    #[test]
+    fn signed_figures_carry_their_sign_and_unit() {
+        assert_eq!(Format::Signed(2, "pp").apply(1.2), "+1.20 pp");
+        assert_eq!(Format::Signed(2, "pp").apply(-0.456), "−0.46 pp");
+        assert_eq!(Format::Signed(1, "%").apply(12.54), "+12.5%");
+        assert_eq!(
+            Format::Signed(1, "%").apply(-0.01),
+            "0.0%",
+            "nothing to sign once rounded"
+        );
     }
 }
