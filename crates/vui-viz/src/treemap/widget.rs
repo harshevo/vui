@@ -144,14 +144,18 @@ impl<M: 'static> Widget<M> for TreemapWidget<M> {
             }
             let big = r.w.min(r.h) >= 96.0;
             if let Some(label) = fit_label(cx, &tile.label, big, size(r.w - 12.0, r.h - 12.0)) {
-                let lh = label.size().h;
-                let top = r.y + 6.0;
-                cx.text(label, pt(r.x + 6.0, top), Tone::Text);
-                if !tile.note.is_empty() {
-                    let note = cx.fonts().layout_cached(&tile.note, &note_style(big), None);
-                    if r.w >= note.size().w + 12.0 && r.h >= lh + note.size().h + 14.0 {
-                        cx.text(note, pt(r.x + 6.0, top + lh + 1.0), Tone::Text);
-                    }
+                let ls = label.size();
+                let note = (!tile.note.is_empty()).then(|| cx.fonts().layout_cached(&tile.note, &note_style(big), None));
+                let note = note.filter(|n| r.w >= n.size().w + 12.0 && r.h >= ls.h + n.size().h + 14.0);
+                let nh = note.as_ref().map_or(0.0, |n| n.size().h + 1.0);
+                // Centred, the pair sits in the middle and each line on the tile's middle.
+                let top = if self.map.centred { r.y + (r.h - ls.h - nh) / 2.0 } else { r.y + 6.0 };
+                let x = |w: f32| if self.map.centred { r.x + (r.w - w) / 2.0 } else { r.x + 6.0 };
+                let lx = x(ls.w);
+                cx.text(label, pt(lx, top), Tone::Text);
+                if let Some(note) = note {
+                    let nx = x(note.size().w);
+                    cx.text(note, pt(nx, top + ls.h + 1.0), Tone::Text);
                 }
             }
         }

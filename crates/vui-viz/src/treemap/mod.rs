@@ -42,6 +42,8 @@ pub struct Treemap {
     /// The value at which the colour is as strong as it gets.
     pub cap: f64,
     pub gap: f32,
+    /// Each tile's label and note sit in its middle, rather than at its top left.
+    pub centred: bool,
 }
 
 impl Default for Treemap {
@@ -52,7 +54,7 @@ impl Default for Treemap {
 
 impl Treemap {
     pub fn new() -> Treemap {
-        Treemap { groups: Vec::new(), cap: 0.03, gap: GAP }
+        Treemap { groups: Vec::new(), cap: 0.03, gap: GAP, centred: false }
     }
 
     /// Starts a group: the tiles added next sit under this heading.
@@ -74,6 +76,12 @@ impl Treemap {
 
     pub fn cap(mut self, value: f64) -> Treemap {
         self.cap = if value.is_finite() && value > 0.0 { value } else { 0.03 };
+        self
+    }
+
+    /// Puts each tile's label and note in its middle, the way a market heat map reads.
+    pub fn centred(mut self) -> Treemap {
+        self.centred = true;
         self
     }
 
