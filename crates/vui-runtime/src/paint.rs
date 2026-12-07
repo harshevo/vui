@@ -226,9 +226,24 @@ fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv
             cmd.opacity = alpha;
             scene.push(Command::Custom(cmd));
         }
-        if node.decor.glass || glass_float {
-            let glass = node.decor.tuned_glass(&theme.glass);
-            let mut cmd = vui_core::glass::glass(rect, radii.tl.max(radii.br), &glass);
+        // A poured box is drawn by its parent's glass.
+        if (node.decor.glass || glass_float) && !node.decor.poured {
+            let mut glass = node.decor.tuned_glass(&theme.glass);
+            let radius = radii.tl.max(radii.br);
+            let (rect, radius) = match &node.anim.liquid {
+                Some(l) => liquid(node, l, rect, radius, &mut glass),
+                None => (rect, radius),
+            };
+            // A child poured out of this glass is drawn with it, as one shape, while it has any size.
+            let poured = (node.decor.glass_pour > 0.0)
+                .then(|| node.children.iter().find(|c| c.decor.poured && !c.eff.hidden))
+                .flatten()
+                .map(|c| (c.rect.snap(env.scale), c.decor.radius.resolve(theme)))
+                .filter(|(r, _)| r.w >= 1.0 && r.h >= 1.0);
+            let mut cmd = match poured {
+                Some((b, rb)) => vui_core::glass::pour(rect, radius, b, rb.tl.max(rb.br), node.decor.glass_pour, &glass),
+                None => vui_core::glass::glass(rect, radius, &glass),
+            };
             cmd.clip = node.clip;
             cmd.opacity = alpha;
             scene.push(Command::Custom(cmd));
@@ -304,4 +319,20 @@ fn paint_box<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEnv
             }
         }
     }
+}
+
+/// The shape liquid glass is drawn in, and its light: stretched along the way it moves and thinned
+/// across, swollen while pressed, a pill staying a pill.
+fn liquid<M: 'static>(node: &Node<M>, l: &crate::node::Liquid, rect: Rect, radius: f32, glass: &mut vui_core::Glass) -> (Rect, f32) {
+    use crate::node::{SWELL, SWELL_MAGNIFY};
+    let press = node.anim.press.value().clamp(0.0, 1.0) * glass.motion.clamp(0.0, 1.0);
+    let swell = press * SWELL.min(rect.w.min(rect.h) * 0.08);
+    let (sx, sy) = (l.stretch[0].value(), l.stretch[1].value());
+    let (w, h) = ((rect.w + sx + 2.0 * swell).max(1.0), (rect.h + sy + 2.0 * swell).max(1.0));
+    let c = rect.center();
+    let shape = Rect { x: c.x - w / 2.0, y: c.y - h / 2.0, w, h };
+    let pill = radius >= rect.w.min(rect.h) / 2.0 - 0.5;
+    glass.light = l.light();
+    glass.magnify += press * SWELL_MAGNIFY;
+    (shape, if pill { w.min(h) / 2.0 } else { radius })
 }

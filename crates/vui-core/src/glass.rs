@@ -15,7 +15,7 @@ use crate::{Color, CustomCmd, Glass, Rect};
 pub const PASS: &str = "vui.glass";
 
 /// How many floats a glass command carries.
-pub const LEN: usize = 24;
+pub const LEN: usize = 28;
 
 /// Glass in the rounded box `shape`.
 pub fn glass(shape: Rect, radius: f32, g: &Glass) -> CustomCmd {
@@ -38,7 +38,8 @@ pub fn pour(a: Rect, ra: f32, b: Rect, rb: f32, k: f32, g: &Glass) -> CustomCmd 
         a.x, a.y, a.w, a.h, ra, //
         b.x, b.y, b.w, b.h, rb, //
         k, t.r, t.g, t.b, t.a, g.opacity, //
-        g.blur.max(0.0), g.saturation, g.refraction, g.dispersion, g.rim, g.specular, g.grain, reach,
+        g.blur.max(0.0), g.saturation, g.refraction, g.dispersion, g.rim, g.specular, g.grain, reach, //
+        g.magnify, g.light[0], g.light[1], g.motion,
     ];
     debug_assert_eq!(data.len(), LEN);
     CustomCmd::new(PASS, bounds, data)
@@ -80,7 +81,10 @@ impl Shape {
                 rim: d[20],
                 specular: d[21],
                 grain: d[22],
+                magnify: d[24],
                 floating: false,
+                light: [d[25], d[26]],
+                motion: d[27],
             },
             reach: d[23],
         })

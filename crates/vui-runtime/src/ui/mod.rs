@@ -90,6 +90,8 @@ pub(crate) struct Core<M: 'static> {
     aim: bool,
     /// A new view changed the layout: elements that glide start from where they were drawn last.
     glide_check: bool,
+    /// Some glass on screen moves like a liquid: a pointer move turns its light.
+    pub(crate) liquid: bool,
     /// Where each name that glides was drawn last, and the window size it was drawn in.
     seen: HashMap<Key, Seen>,
     seen_in: Size,
@@ -191,6 +193,7 @@ impl<M: 'static> Ui<M> {
                 places: true,
                 aim: false,
                 glide_check: false,
+                liquid: false,
                 seen: HashMap::new(),
                 seen_in: size,
                 exits: Vec::new(),
@@ -497,11 +500,12 @@ impl<M: 'static> Ui<M> {
         // size that springs by itself.
         let check = laid_out && std::mem::take(&mut core.glide_check) && core.press.is_none() && core.seen_in == core.size && !core.env.prefs.reduce_motion;
         let pop = check && !core.seen.is_empty() && root.sees_any(&core.seen);
-        let mut cx = Arrange { env: &mut core.env, seen: check.then_some(&core.seen), pop, inside: false, began: false, relayout: false, drawn: HashMap::new() };
+        let mut cx = Arrange { env: &mut core.env, seen: check.then_some(&core.seen), pop, inside: false, began: false, relayout: false, liquid: false, drawn: HashMap::new() };
         if root.arrange(Point::ZERO, Some(Rect::from_origin_size(Point::ZERO, core.size)), &mut cx) {
             core.animating = true;
         }
-        let Arrange { began, relayout, drawn, .. } = cx;
+        let Arrange { began, relayout, drawn, liquid, .. } = cx;
+        core.liquid = liquid;
         core.animating |= began;
         core.layout_dirty |= relayout;
         // An element that left one place and is drawn at another only moved: it glides, not pops.

@@ -85,6 +85,7 @@ impl<M: 'static> Ui<M> {
             window_focused: core.window_focused,
             focus: core.focus,
             wake: None,
+            pointer: core.pointer,
             moving: false,
             layout: false,
             arrange: false,

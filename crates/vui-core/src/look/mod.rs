@@ -488,6 +488,8 @@ fn glass_token(g: &mut Glass, name: &str, v: &Value, p: &mut Vec<String>) {
         "rim" => number(v, &full, 0.0..=1.0, p, |n| g.rim = n),
         "specular" => number(v, &full, 0.0..=1.0, p, |n| g.specular = n),
         "grain" => number(v, &full, 0.0..=0.2, p, |n| g.grain = n),
+        "magnify" => number(v, &full, 1.0..=2.0, p, |n| g.magnify = n),
+        "motion" => number(v, &full, 0.0..=1.0, p, |n| g.motion = n),
         "floating" => match v.as_bool() {
             Some(b) => g.floating = b,
             None => p.push(format!("{full} should be true or false")),

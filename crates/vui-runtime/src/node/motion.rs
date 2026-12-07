@@ -18,6 +18,7 @@ impl<M: 'static> Node<M> {
             || a.fill.is_some()
             || a.transform.is_some()
             || a.glide.is_some()
+            || a.liquid.as_ref().is_some_and(|l| l.busy(self.rect))
             || self.decor.motion.as_ref().is_some_and(|k| !k.finished(a.motion))
             || self.widget.animating(&*self.state)
             || self.children.iter().any(Node::animating)
@@ -33,6 +34,11 @@ impl<M: 'static> Node<M> {
         advance(&mut self.anim.focus, dt, ts);
         advance(&mut self.anim.drop, dt, ts);
         advance(&mut self.anim.opacity, dt, ts);
+        if let Some(l) = self.anim.liquid.as_mut() {
+            let g = &ts.env.theme.glass;
+            let (motion, base, pointer) = (g.motion.clamp(0.0, 1.0), g.light, ts.pointer);
+            l.tick(self.rect, dt, motion, base, pointer, ts);
+        }
         if let Some(fill) = self.anim.fill.as_mut() {
             advance(&mut fill.t, dt, ts);
             if fill.t.is_settled() {

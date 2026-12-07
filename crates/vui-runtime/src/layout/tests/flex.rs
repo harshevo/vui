@@ -317,6 +317,16 @@ fn an_absolute_child_sizes_to_its_content_within_the_parent() {
 }
 
 #[test]
+fn an_absolute_child_pinned_by_its_bottom_is_as_tall_as_its_content_above_a_short_parent() {
+    // A card over the bar that opens it: pinned 10 above the bar's top, taller than the bar.
+    let card = col().absolute().left(0.0).bottom(50.0).kids(vec![boxed(60.0, 70.0), boxed(60.0, 30.0)]);
+    let mut root = col().align_items(Align::Start).padding(150.0).kids(vec![row().width(200.0).height(40.0).kids(vec![card])]);
+    run(&mut root, 400.0, 400.0);
+    let card = &root.kids[0].kids[0];
+    assert_rect(card, rect(0.0, -110.0, 60.0, 100.0));
+}
+
+#[test]
 fn a_stretched_wrapping_row_pushes_down_what_follows() {
     let line = row().wrap().min_height(28.0).gap(8.0).kids(vec![T::new().height(18.0).basis(160.0).grow(1.0).min_width(0.0), boxed(150.0, 28.0)]);
     let mut root = col().gap(6.0).kids(vec![line, T::new().grow(1.0)]);

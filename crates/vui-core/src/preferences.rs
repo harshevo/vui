@@ -57,6 +57,10 @@ impl Theme {
             t.glass.tint = t.glass.tint.with_alpha(1.0);
             t.glass.refraction = 0.0;
             t.glass.dispersion = 0.0;
+            t.glass.magnify = 1.0;
+        }
+        if prefs.reduce_motion {
+            t.glass.motion = 0.0;
         }
         let k = prefs.text_scale.clamp(0.75, 2.5);
         if k != 1.0 {

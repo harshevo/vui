@@ -26,7 +26,8 @@ pub(crate) struct Params {
     pub region: [f32; 4],
     /// Shrink factor, the shrunk size `w h`, and taps either side.
     pub down: [f32; 4],
-    /// The Gaussian's sigma in shrunk pixels.
+    /// The Gaussian's sigma in shrunk pixels, and the bevel's width (px): how far in from the edge
+    /// the glass curves, bending what is behind it and catching the light.
     pub blur: [f32; 4],
     /// The first box: centre and half size.
     pub a: [f32; 4],
@@ -42,7 +43,8 @@ pub(crate) struct Params {
     pub clip: [f32; 4],
     /// The quad the glass is drawn in, `x y w h`.
     pub area: [f32; 4],
-    /// The highlight's centre and radius.
+        /// The light's direction (a unit vector: the outward direction of an edge that faces it), a
+    /// spare, and the magnification.
     pub spec: [f32; 4],
     pub viewport: [f32; 4],
 }
@@ -63,6 +65,8 @@ impl Params {
         if x1 <= x0 || y1 <= y0 {
             return None;
         }
+        let len = (g.light[0] * g.light[0] + g.light[1] * g.light[1]).sqrt();
+        let light = if len > 1.0e-3 { [g.light[0] / len, g.light[1] / len] } else { vui_core::theme::LIGHT };
         let sigma = g.blur * scale * 0.5;
         let f = (sigma / 3.0).floor().clamp(1.0, 8.0);
         let sigma_d = sigma / f;
@@ -70,12 +74,11 @@ impl Params {
         let dw = ((x1 - x0) / f).ceil();
         let dh = ((y1 - y0) / f).ceil();
         let half = |r: vui_core::Rect| [(r.x + r.w * 0.5) * scale, (r.y + r.h * 0.5) * scale, r.w * 0.5 * scale, r.h * 0.5 * scale];
-        let both = s.a.union(s.b);
         let clip = cmd.clip.map_or([-1.0e6, -1.0e6, 1.0e7, 1.0e7], |k| [k.x * scale, k.y * scale, (k.x + k.w) * scale, (k.y + k.h) * scale]);
         Some(Params {
             region: [x0, y0, x1, y1],
             down: [f, dw, dh, taps],
-            blur: [sigma_d, 0.0, 0.0, 0.0],
+            blur: [sigma_d, bevel(s.a, s.ra) * scale, 0.0, 0.0],
             a: half(s.a),
             radii: [s.ra * scale, s.rb * scale, s.k * scale, scale],
             b: half(s.b),
@@ -84,7 +87,7 @@ impl Params {
             look2: [g.specular.max(0.0), g.grain.max(0.0), cmd.opacity.clamp(0.0, 1.0), if backdrop { 1.0 } else { 0.0 }],
             clip,
             area,
-            spec: [(both.x + both.w * 0.3) * scale, (both.y + both.h * 0.18) * scale, both.w.min(both.h) * 0.45 * scale, 0.0],
+            spec: [light[0], light[1], 0.0, g.magnify.clamp(1.0, 3.0)],
             viewport: [w, h, 0.0, 0.0],
         })
     }
@@ -93,6 +96,16 @@ impl Params {
         (self.down[1] as u32, self.down[2] as u32)
     }
 }
+
+/// How far in from its edge a slab of glass over `shape` curves, in points: most of the way to the
+/// middle of a thin pill, a fixed rim on a large card.
+pub(crate) fn bevel(shape: vui_core::Rect, radius: f32) -> f32 {
+    let half = shape.w.min(shape.h) * 0.5;
+    (half * 0.6).min(radius.max(half * 0.3)).min(BEVEL).max(1.0)
+}
+
+/// The widest bevel, in points.
+const BEVEL: f32 = 18.0;
 
 /// The weights of the Gaussian, centre first, not yet normalised.
 pub(crate) fn weight(k: f32, sigma: f32) -> f32 {
@@ -122,6 +135,19 @@ pub(crate) fn grain(x: u32, y: u32) -> f32 {
     (v >> 8) as f32 / 16_777_215.0
 }
 
+/// Where the backdrop under device point `p` is read from once the glass enlarges it: towards the
+/// middle of the nearer of its two boxes, by the magnification.
+pub(crate) fn magnified(p: [f32; 2], pr: &Params) -> [f32; 2] {
+    let m = pr.spec[3];
+    if m <= 1.0 {
+        return p;
+    }
+    let da = rounded_box([p[0] - pr.a[0], p[1] - pr.a[1]], [pr.a[2], pr.a[3]], pr.radii[0]);
+    let db = rounded_box([p[0] - pr.b[0], p[1] - pr.b[1]], [pr.b[2], pr.b[3]], pr.radii[1]);
+    let c = if da <= db { [pr.a[0], pr.a[1]] } else { [pr.b[0], pr.b[1]] };
+    [c[0] + (p[0] - c[0]) / m, c[1] + (p[1] - c[1]) / m]
+}
+
 /// Shades one pixel of glass from the blurred backdrop: `sample(x, y)` reads it at a device point.
 /// Returns premultiplied colour.
 pub(crate) fn shade(px: [f32; 2], pr: &Params, sample: impl Fn([f32; 2]) -> [f32; 4]) -> Option<[f32; 4]> {
@@ -137,40 +163,63 @@ pub(crate) fn shade(px: [f32; 2], pr: &Params, sample: impl Fn([f32; 2]) -> [f32
     let gy = distance([px[0], px[1] + 1.0], pr) - distance([px[0], px[1] - 1.0], pr);
     let len = (gx * gx + gy * gy).sqrt();
     let n = if len > 1.0e-6 { [gx / len, gy / len] } else { [0.0, 0.0] };
+    // A slab with a rounded bevel: over the bevel what is behind is read from further in, the more
+    // the nearer the edge, as a convex rim gathers the light.
     let refraction = pr.look[1];
-    let band = refraction.abs().max(1.0);
-    let t = (-d / band).clamp(0.0, 1.0);
-    let bend = (1.0 - t) * (1.0 - t);
+    let depth = -d;
+    let u = (depth / pr.blur[1].max(1.0)).clamp(0.0, 1.0);
+    let bend = (1.0 - u) * (1.0 - u);
     let off = [-n[0] * refraction * bend, -n[1] * refraction * bend];
     let disp = pr.look[2];
-    let at = |k: f32| sample([px[0] + off[0] * k, px[1] + off[1] * k]);
+    let ta = pr.tint[3];
+    if pr.look2[3] <= 0.5 {
+        // Nothing behind it could be read (it is in a layer drawn apart): its tint alone, a film
+        // that what the layer is drawn over shows through, lit on the rim.
+        let (rim, tilt) = light(depth, n, bend, pr);
+        let mut c = [0.0f32; 4];
+        for i in 0..3 {
+            let film = (pr.tint[i] + tilt).clamp(0.0, 1.0) * ta;
+            c[i] = (film * (1.0 - rim) + rim) * cover;
+        }
+        c[3] = (ta * (1.0 - rim) + rim) * cover;
+        return Some(c);
+    }
+    let base = magnified(px, pr);
+    let at = |k: f32| sample([base[0] + off[0] * k, base[1] + off[1] * k]);
     let mid = at(1.0);
-    let mut c = if pr.look2[3] > 0.5 { [at(1.0 + disp)[0], mid[1], at(1.0 - disp)[2]] } else { [0.0; 3] };
+    let mut c = [at(1.0 + disp)[0], mid[1], at(1.0 - disp)[2]];
 
     let luma = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
     let sat = pr.look[0];
     for v in &mut c {
         *v = (luma + (*v - luma) * sat).clamp(0.0, 1.0);
     }
-    let ta = pr.tint[3];
     for (i, v) in c.iter_mut().enumerate() {
         *v = *v * (1.0 - ta) + pr.tint[i] * ta;
     }
-    let scale = pr.radii[3];
-    let rt = (-d / (1.5 * scale)).clamp(0.0, 1.0);
-    let fresnel = (1.0 - rt) * (1.0 - rt);
-    let light = 0.65 - 0.35 * n[1];
-    let rim = (pr.look[3] * fresnel * light * 0.6).clamp(0.0, 1.0);
-    let dx = (px[0] - pr.spec[0]) / pr.spec[2].max(1.0);
-    let dy = (px[1] - pr.spec[1]) / pr.spec[2].max(1.0);
-    let spec = (pr.look2[0] * (-(dx * dx + dy * dy)).exp() * 0.35).clamp(0.0, 1.0);
+    let (rim, tilt) = light(depth, n, bend, pr);
     let noise = (grain(px[0] as u32, px[1] as u32) - 0.5) * pr.look2[1];
     for v in &mut c {
+        *v = (*v + tilt).clamp(0.0, 1.0);
         *v += (1.0 - *v) * rim;
-        *v += (1.0 - *v) * spec;
         *v = (*v + noise).clamp(0.0, 1.0);
     }
     Some([c[0] * cover, c[1] * cover, c[2] * cover, cover])
+}
+
+/// The light on the glass at `depth` px in from its edge, where the edge's outward normal is `n`
+/// and the bevel bends by `bend`: a thin bright line along the rim, brightest where the rim faces
+/// the light (`spec.xy`) and fainter where it faces away (the specular glint), and the bevel lit where it tilts
+/// toward the light and shaded where it tilts away. Returns how much of the rim's white covers, and
+/// what the bevel adds.
+pub(crate) fn light(depth: f32, n: [f32; 2], bend: f32, pr: &Params) -> (f32, f32) {
+    let facing = n[0] * pr.spec[0] + n[1] * pr.spec[1];
+    let (toward, away) = (facing.max(0.0), (-facing).max(0.0));
+    let glint = toward * toward + 0.5 * away * away;
+    let edge = (1.0 - depth / (1.75 * pr.radii[3])).clamp(0.0, 1.0);
+    let specular = pr.look2[0];
+    let rim = (pr.look[3] * edge * edge * (0.35 + 2.0 * specular * glint)).clamp(0.0, 1.0);
+    (rim, bend * facing * specular * 0.35)
 }
 
 /// Bilinear read of a shrunk, blurred backdrop held as 8-bit texels, at device point `p`.

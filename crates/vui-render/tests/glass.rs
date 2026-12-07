@@ -20,7 +20,7 @@ fn stripes(s: &mut Scene, w: f32, h: f32) {
 }
 
 fn clear_glass(blur: f32) -> Glass {
-    Glass { tint: Color::WHITE, opacity: 0.0, blur, saturation: 1.0, refraction: 0.0, dispersion: 0.0, rim: 0.0, specular: 0.0, grain: 0.0, floating: false }
+    Glass { tint: Color::WHITE, opacity: 0.0, blur, saturation: 1.0, refraction: 0.0, dispersion: 0.0, rim: 0.0, specular: 0.0, grain: 0.0, magnify: 1.0, floating: false, light: vui_core::theme::LIGHT, motion: 0.0 }
 }
 
 fn grey(img: &Image, x: u32, y: u32) -> u8 {
@@ -51,6 +51,22 @@ fn the_tint_covers_as_much_as_its_opacity() {
 }
 
 #[test]
+fn a_magnifying_glass_enlarges_what_is_under_its_middle() {
+    // A black square 10 points wide under the middle of a clear lens 60 wide.
+    let shot = |magnify: f32| {
+        let mut s = Scene::new(size(80.0, 80.0), 1.0).with_clear(Color::WHITE);
+        s.quad(Quad::new(rect(35.0, 35.0, 10.0, 10.0)).fill(Color::BLACK));
+        s.push(Command::Custom(glass::glass(rect(10.0, 10.0, 60.0, 60.0), 30.0, &Glass { magnify, ..clear_glass(0.0) })));
+        render(&s)
+    };
+    let width = |img: &Image| (0..80).filter(|x| grey(img, *x, 40) < 128).count();
+    assert_eq!(width(&shot(1.0)), 10, "unmagnified it is as wide as it is");
+    let big = width(&shot(1.5));
+    assert!((14..=16).contains(&big), "half as large again, about the lens's middle: {big}");
+    assert_eq!(grey(&shot(1.5), 40, 40), 0, "and still centred");
+}
+
+#[test]
 fn a_pour_joins_two_boxes_with_a_neck() {
     let g = Glass { tint: Color::WHITE, opacity: 1.0, ..clear_glass(0.0) };
     let shot = |k: f32| {
@@ -70,7 +86,7 @@ fn the_gpu_and_the_cpu_draw_glass_alike() {
     let mut s = Scene::new(size(200.0, 120.0), 2.0).with_clear(Color::rgb(0.95, 0.9, 0.8));
     stripes(&mut s, 200.0, 120.0);
     s.quad(Quad::new(rect(20.0, 70.0, 60.0, 40.0)).fill(Color::rgb(0.1, 0.4, 0.9)).radii(8.0));
-    s.push(Command::Custom(pour(rect(60.0, 10.0, 80.0, 24.0), 12.0, rect(40.0, 40.0, 120.0, 60.0), 16.0, 24.0, &Glass::for_mode(Mode::Dark))));
+    s.push(Command::Custom(pour(rect(60.0, 10.0, 80.0, 24.0), 12.0, rect(40.0, 40.0, 120.0, 60.0), 16.0, 24.0, &Glass { magnify: 1.2, ..Glass::for_mode(Mode::Dark) })));
     let resources = Resources { fonts: Fonts::bundled_only(), images: Default::default() };
     let gpu = render(&s);
     let cpu = render_cpu(&s, &resources);
@@ -94,4 +110,16 @@ fn glass_sheet() {
     s.push(Command::Custom(pour(rect(220.0, 20.0, 90.0, 26.0), 13.0, rect(196.0, 60.0, 140.0, 100.0), 20.0, 28.0, &Glass::for_mode(Mode::Dark))));
     s.push(Command::Custom(glass::pill(rect(220.0, 170.0, 90.0, 22.0), &Glass::for_mode(Mode::Dark))));
     assert_golden!("glass_sheet", render(&s));
+}
+
+/// Glass in a layer drawn apart (a fade, a scroll's faded edges) can't read what is behind it: it
+/// is its tint as a film that what the layer lands on shows through, never the tint over black.
+#[test]
+fn glass_in_a_layer_is_a_film_of_its_tint_over_what_the_layer_lands_on() {
+    let mut s = Scene::new(size(60.0, 60.0), 1.0).with_clear(Color::WHITE);
+    let g = Glass { tint: Color::WHITE, opacity: 0.5, ..clear_glass(16.0) };
+    let commands = vec![Command::Custom(glass::glass(rect(10.0, 10.0, 40.0, 40.0), 8.0, &g))];
+    s.push(Command::Layer(Box::new(vui_core::LayerCmd { bounds: rect(0.0, 0.0, 60.0, 60.0), transform: vui_core::Affine::IDENTITY, opacity: 1.0, clip: None, elastic: None, fade: [0.0; 2], commands })));
+    let v = grey(&render(&s), 30, 30);
+    assert!(v > 240, "white glass over a white page stays white: {v}");
 }

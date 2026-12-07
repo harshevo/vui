@@ -76,6 +76,33 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// How much the element's glass enlarges what is behind it, about its middle, as a lens does: 1
+    /// leaves it as it is, 1.25 a quarter larger. With little blur it is a magnifier over what it
+    /// sits on, the way a selection droplet swells the icon under it.
+    fn glass_magnify(mut self, magnify: f32) -> Self {
+        self.base_mut().decor.glass_magnify = Some(magnify.clamp(1.0, 2.0));
+        self
+    }
+
+    /// Joins the element's glass and its [`poured`](Builder::poured) child's into one shape, the two
+    /// boxes run together by a liquid neck that reaches `k` points (20–40 reads as liquid): a menu
+    /// that pours out of the bar that opened it, as one drop of glass. Spring the child's size from
+    /// small, beside where it leaves the bar, to its full size, and it swells out of the bar and
+    /// drops back in. The child's glass is this element's, with its own corners.
+    fn glass_pour(mut self, k: f32) -> Self {
+        let decor = &mut self.base_mut().decor;
+        decor.glass = true;
+        decor.glass_pour = k.max(0.0);
+        self
+    }
+
+    /// Makes the element's box part of its parent's glass, poured out of it: see
+    /// [`glass_pour`](Builder::glass_pour). It draws no glass of its own.
+    fn poured(mut self) -> Self {
+        self.base_mut().decor.poured = true;
+        self
+    }
+
     /// How strongly the element's glass bends and lights what is behind it, times the theme's: 1 is
     /// the theme's, 2 a thicker lens (twice the refraction at the edge, more colour split, a brighter
     /// rim and highlight).

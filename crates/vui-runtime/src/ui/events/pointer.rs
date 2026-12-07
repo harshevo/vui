@@ -6,6 +6,10 @@ impl<M: 'static> Run<'_, M> {
     pub(crate) fn pointer_moved(&mut self, pos: Point, mods: Modifiers) {
         self.core.pointer = Some(pos);
         self.core.mods = mods;
+        // Liquid glass turns its light toward the pointer as it moves.
+        if self.core.liquid {
+            self.core.animating = true;
+        }
         if self.drag_bar(pos) {
             return;
         }

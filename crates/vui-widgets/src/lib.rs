@@ -21,6 +21,7 @@
 //! | `navigation` | `sidebar`, `nav_item`, `list`, `list_row`, `switcher`, `tabs`, `breadcrumbs`, `pagination`, `stepper`, `toolbar`, `carousel` |
 //! | `kinetic` | `segments`, `slot`, `scrub`, `hold_button`, `split_button`, `radial_menu`, `tone_chip`, `shake` |
 //! | `overlay` | `popover`, `dropdown`, `menu`, `select`, `context_menu`, `dialog`, `toasts`, `command_palette`, `drawer`, `sheet`, `hover_card` |
+//! | `liquid` | `liquid_bar`, `liquid_card`, `liquid_lens`, `liquid_button`: floating liquid glass |
 
 mod buttons;
 mod controls;
@@ -30,6 +31,7 @@ mod feedback;
 mod inputs;
 mod kinetic;
 mod layout;
+pub mod liquid;
 pub mod media;
 mod navigation;
 pub mod overlay;
@@ -42,6 +44,7 @@ pub use feedback::*;
 pub use inputs::*;
 pub use kinetic::*;
 pub use layout::*;
+pub use liquid::{CardSide, SHEET_RADIUS, liquid_bar, liquid_button, liquid_card, liquid_lens, liquid_sheet};
 pub use media::{PdfView, Video, WebView, pdf_view, video, web_view};
 pub use navigation::*;
 pub use overlay::{

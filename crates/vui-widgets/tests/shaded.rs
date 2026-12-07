@@ -145,6 +145,38 @@ fn a_glass_box_sends_the_theme_glass_under_its_children() {
 }
 
 #[test]
+fn a_poured_child_is_one_shape_of_glass_with_its_parent() {
+    let glass_of = |t: &mut TestUi<()>| {
+        let scene = t.scene();
+        scene
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Custom(c) if c.pass == vui_core::glass::PASS => vui_core::glass::Shape::read(c),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let bar = |card_h: f32| {
+        column().padding(40.0).child(
+            div().key("bar").margin_top(120.0).width(200.0).height(44.0).rounded(22.0).glass_pour(24.0).child(
+                div().key("card").absolute().left(0.0).bottom(54.0).width(160.0).height(card_h).rounded(18.0).poured().glass().child(label("Menu")),
+            ),
+        )
+    };
+    let mut t = window(bar(90.0));
+    let shapes = glass_of(&mut t);
+    assert_eq!(shapes.len(), 1, "one glass for the two, the card's own left out: {shapes:?}");
+    assert_eq!((shapes[0].a, shapes[0].b), (t.rect("bar"), t.rect("card")));
+    assert_eq!((shapes[0].ra, shapes[0].rb, shapes[0].k), (22.0, 18.0, 24.0));
+    // Shut to nothing, the bar's glass is its own box again.
+    let mut t = window(bar(0.0));
+    let shapes = glass_of(&mut t);
+    assert_eq!(shapes.len(), 1);
+    assert_eq!((shapes[0].a, shapes[0].b, shapes[0].k), (t.rect("bar"), t.rect("bar"), 0.0));
+}
+
+#[test]
 fn floating_surfaces_turn_to_glass_only_when_the_look_says_so() {
     let glass_count = |floating: bool| {
         let mut theme = vui_core::Theme::light();

@@ -276,16 +276,31 @@ pub struct Glass {
     pub rim: f32,
     pub specular: f32,
     pub grain: f32,
+    /// How much the glass enlarges what is behind it, about the middle of its shape, as a lens
+    /// does: 1 leaves it as it is, 1.2 a fifth larger. The edge still bends on top of it.
+    pub magnify: f32,
     /// Floating surfaces (menus, popovers, dialogs, the command palette) are made of this glass.
     /// Off, they stay solid.
     pub floating: bool,
+    /// Where the light comes from, as the outward direction of an edge that faces it (a unit
+    /// vector, y down): the rim glints there, and more faintly opposite. Above and to the left
+    /// unless the runtime turns it toward the pointer.
+    pub light: [f32; 2],
+    /// How liquid the glass moves, 0–1: how far it stretches as it moves and wobbles when it stops,
+    /// swells when pressed, and turns its light toward the pointer. 0 holds it still.
+    pub motion: f32,
 }
 
+/// The light from above and to the left.
+pub const LIGHT: [f32; 2] = [-std::f32::consts::FRAC_1_SQRT_2, -std::f32::consts::FRAC_1_SQRT_2];
+
 impl Glass {
+    /// Liquid glass: mostly clear and lightly frosted, so what is behind shows through and bends at
+    /// its thick rounded rim, which catches the light.
     pub fn for_mode(mode: Mode) -> Glass {
         match mode {
-            Mode::Light => Glass { tint: Color::hex(crate::palette::PAPER[0]), opacity: 0.55, blur: 28.0, saturation: 1.15, refraction: 6.0, dispersion: 0.25, rim: 0.6, specular: 0.35, grain: 0.02, floating: false },
-            Mode::Dark => Glass { tint: Color::hex(crate::palette::PAPER[9]), opacity: 0.62, blur: 32.0, saturation: 1.2, refraction: 6.0, dispersion: 0.25, rim: 0.45, specular: 0.25, grain: 0.03, floating: false },
+            Mode::Light => Glass { tint: Color::hex(crate::palette::PAPER[0]), opacity: 0.32, blur: 14.0, saturation: 1.25, refraction: 9.5, dispersion: 0.3, rim: 0.75, specular: 0.44, grain: 0.02, magnify: 1.0, floating: false, light: LIGHT, motion: 1.0 },
+            Mode::Dark => Glass { tint: Color::hex(crate::palette::PAPER[9]), opacity: 0.42, blur: 16.0, saturation: 1.25, refraction: 9.5, dispersion: 0.3, rim: 0.6, specular: 0.32, grain: 0.03, magnify: 1.0, floating: false, light: LIGHT, motion: 1.0 },
         }
     }
 

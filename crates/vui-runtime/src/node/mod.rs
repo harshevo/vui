@@ -90,6 +90,85 @@ pub(crate) struct Anim {
     /// How far the glide set out to carry it: of elements gliding at once, the one going farthest is
     /// drawn over the others.
     pub glide_reach: f32,
+    /// A glass element's liquid motion, while the theme's glass moves at all.
+    pub liquid: Option<Liquid>,
+}
+
+/// How a glass element moves like a liquid: it stretches along the way it moves, thinning across,
+/// and wobbles back to its shape when it stops; and its light turns toward the pointer.
+pub(crate) struct Liquid {
+    /// Where it was drawn at the last tick, to tell how fast it moves.
+    pub last: Rect,
+    /// How many points longer than laid out it is drawn across and down: below 0, squashed.
+    pub stretch: [SpringValue; 2],
+    /// Where its light comes from (`Glass::light`), turning toward the pointer.
+    pub light: [SpringValue; 2],
+}
+
+/// The spring a liquid shape keeps its form on: loose, so it overshoots and wobbles as it settles.
+pub(crate) const JELLY: Spring = Spring::new(320.0, 11.0, 1.0);
+/// How the light turns.
+const TURN: Spring = Spring::SMOOTH;
+/// Points of stretch for each point a second it moves.
+pub(crate) const STRETCH: f32 = 0.012;
+/// The most it stretches, in points, and as a share of its length.
+pub(crate) const STRETCH_MOST: f32 = 14.0;
+const STRETCH_SHARE: f32 = 0.22;
+/// How much it thins across for each point it stretches along: it keeps about its volume.
+pub(crate) const SQUEEZE: f32 = 0.45;
+/// How near the pointer must be, in points past its edge, to draw the light.
+const REACH: f32 = 80.0;
+/// How far a pressed glass swells, in points each side, and how much more it enlarges.
+pub(crate) const SWELL: f32 = 3.0;
+pub(crate) const SWELL_MAGNIFY: f32 = 0.06;
+
+impl Liquid {
+    fn new(rect: Rect, light: [f32; 2]) -> Liquid {
+        let spring = |v: f32, s: Spring| {
+            let mut sv = SpringValue::new(v, s);
+            sv.rest_delta = 0.01;
+            sv.rest_velocity = 0.05;
+            sv
+        };
+        Liquid { last: rect, stretch: [spring(0.0, JELLY), spring(0.0, JELLY)], light: [spring(light[0], TURN), spring(light[1], TURN)] }
+    }
+
+    /// Whether it has frames to run: it moved since the last tick, or is still settling.
+    pub fn busy(&self, rect: Rect) -> bool {
+        self.last != rect || self.stretch.iter().chain(&self.light).any(|s| !s.is_settled())
+    }
+
+    /// A tick of `dt` seconds with the element drawn at `now`: how fast it moved stretches it, and
+    /// the pointer, when near, turns its light. `motion` is the theme's (0–1).
+    fn tick(&mut self, now: Rect, dt: f32, motion: f32, base: [f32; 2], pointer: Option<Point>, ts: &mut TickState) {
+        let step = dt.max(1.0 / 240.0);
+        let (c, was) = (now.center(), self.last.center());
+        let v = [(c.x - was.x) / step, (c.y - was.y) / step];
+        self.last = now;
+        let along = |v: f32, size: f32| (v.abs() * STRETCH).min(STRETCH_MOST).min(size * STRETCH_SHARE);
+        let (sx, sy) = (along(v[0], now.w), along(v[1], now.h));
+        self.stretch[0].set_target((sx - SQUEEZE * sy) * motion);
+        self.stretch[1].set_target((sy - SQUEEZE * sx) * motion);
+        let toward = pointer.filter(|p| now.inflate(REACH, REACH).contains(*p)).and_then(|p| {
+            let (dx, dy) = (p.x - c.x, p.y - c.y);
+            let len = (dx * dx + dy * dy).sqrt();
+            (len > 1.0).then(|| [dx / len, dy / len])
+        });
+        let aim = toward.map_or(base, |d| [base[0] + (d[0] - base[0]) * motion, base[1] + (d[1] - base[1]) * motion]);
+        self.light[0].set_target(aim[0]);
+        self.light[1].set_target(aim[1]);
+        for s in self.stretch.iter_mut().chain(self.light.iter_mut()) {
+            advance(s, dt, ts);
+        }
+        if v != [0.0, 0.0] {
+            ts.moving = true;
+        }
+    }
+
+    /// The light's direction now.
+    pub fn light(&self) -> [f32; 2] {
+        [self.light[0].value(), self.light[1].value()]
+    }
 }
 
 impl Anim {
@@ -111,6 +190,7 @@ impl Anim {
             motion: 0.0,
             glide: None,
             glide_reach: 0.0,
+            liquid: None,
         }
     }
 
@@ -167,6 +247,8 @@ pub(crate) struct Arrange<'a> {
     /// What a gliding element holds is back at the size it is laid out at, before layout could see
     /// it: lay the tree out again, so its rules match that size.
     pub relayout: bool,
+    /// Some glass in the tree moves like a liquid, so the pointer moving turns its light.
+    pub liquid: bool,
     /// Where each name that glides is drawn now.
     pub drawn: HashMap<Key, Seen>,
 }
@@ -379,6 +461,8 @@ pub(crate) struct TickState<'a> {
     pub focus: Option<NodeId>,
     /// Soonest time anything asked to be woken, in seconds from now.
     pub wake: Option<f32>,
+    /// Where the pointer is, for liquid glass to turn its light toward.
+    pub pointer: Option<Point>,
     /// Something is still moving: tick again next frame.
     pub moving: bool,
     pub layout: bool,
@@ -389,6 +473,28 @@ pub(crate) struct TickState<'a> {
 }
 
 impl<M: 'static> Node<M> {
+    /// Whether this node draws glass of its own (a poured child is drawn by its parent's).
+    pub(crate) fn draws_glass(&self, theme: &vui_core::Theme) -> bool {
+        (self.decor.glass || (self.decor.floating_glass && theme.glass.floating)) && !self.decor.poured
+    }
+
+    /// Starts or ends its liquid motion, by whether it draws glass that moves; a move since the last
+    /// tick asks for frames.
+    fn track_liquid(&mut self, cx: &mut Arrange) {
+        let theme = &cx.env.theme;
+        let on = theme.glass.motion > 0.0 && !cx.env.prefs.reduce_motion && self.draws_glass(theme);
+        if !on {
+            self.anim.liquid = None;
+            return;
+        }
+        cx.liquid = true;
+        match &self.anim.liquid {
+            None => self.anim.liquid = Some(Liquid::new(self.rect, theme.glass.light)),
+            Some(l) if l.last != self.rect => cx.began = true,
+            Some(_) => {}
+        }
+    }
+
 
     /// The fill as it is now, part way through a transition if one is running.
     pub fn base_fill(&self, palette: &Palette) -> Color {
@@ -521,6 +627,7 @@ impl<M: 'static> Node<M> {
             }
             None => self.laid,
         };
+        self.track_liquid(cx);
         let laid_out = self.layout;
         if self.rect.size() != self.laid.size() || self.sized.is_some() {
             self.lay_out_at(self.rect.size(), cx);

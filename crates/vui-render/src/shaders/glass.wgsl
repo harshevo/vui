@@ -144,6 +144,35 @@ fn bilinear(px: vec2<f32>, p: Params) -> vec4<f32> {
     return top + (bottom - top) * fr.y;
 }
 
+// Where the backdrop under `px` is read from once the glass enlarges it: towards the middle of the
+// nearer box, by the magnification (spec.w).
+// The light on the glass (`light` in glass.rs): how much of the rim's white covers, and what the
+// bevel adds.
+fn lit(depth: f32, n: vec2<f32>, bend: f32, p: Params) -> vec2<f32> {
+    let facing = dot(n, p.spec.xy);
+    let toward = max(facing, 0.0);
+    let away = max(-facing, 0.0);
+    let glint = toward * toward + 0.5 * away * away;
+    let edge = clamp(1.0 - depth / (1.75 * p.radii.w), 0.0, 1.0);
+    let specular = p.look2.x;
+    let rim = clamp(p.look.w * edge * edge * (0.35 + 2.0 * specular * glint), 0.0, 1.0);
+    return vec2<f32>(rim, bend * facing * specular * 0.35);
+}
+
+fn magnified(px: vec2<f32>, p: Params) -> vec2<f32> {
+    let m = p.spec.w;
+    if m <= 1.0 {
+        return px;
+    }
+    let da = rounded_box(px - p.a.xy, p.a.zw, p.radii.x);
+    let db = rounded_box(px - p.b.xy, p.b.zw, p.radii.y);
+    var c = p.b.xy;
+    if da <= db {
+        c = p.a.xy;
+    }
+    return c + (px - c) / m;
+}
+
 @fragment
 fn fs_glass(in: Out) -> @location(0) vec4<f32> {
     let p = params[in.index];
@@ -164,29 +193,31 @@ fn fs_glass(in: Out) -> @location(0) vec4<f32> {
         n = vec2<f32>(gx, gy) / len;
     }
     let refraction = p.look.y;
-    let band = max(abs(refraction), 1.0);
-    let t = clamp(-d / band, 0.0, 1.0);
-    let bend = (1.0 - t) * (1.0 - t);
+    let depth = -d;
+    let u = clamp(depth / max(p.blur.y, 1.0), 0.0, 1.0);
+    let bend = (1.0 - u) * (1.0 - u);
     let off = -n * refraction * bend;
     let disp = p.look.z;
-    var c = vec3<f32>(0.0);
-    if p.look2.w > 0.5 {
-        c = vec3<f32>(bilinear(px + off * (1.0 + disp), p).r, bilinear(px + off, p).g, bilinear(px + off * (1.0 - disp), p).b);
+    let ta = p.tint.w;
+    if p.look2.w <= 0.5 {
+        // Nothing behind it could be read (it is in a layer drawn apart: a fade, a scroll's faded
+        // edges): its tint alone, a film that whatever the layer is drawn over shows through, lit
+        // on the rim.
+        let l = lit(depth, n, bend, p);
+        let film = clamp(p.tint.rgb + vec3<f32>(l.y), vec3<f32>(0.0), vec3<f32>(1.0)) * ta;
+        let rgb = film * (1.0 - l.x) + vec3<f32>(l.x);
+        let a = ta * (1.0 - l.x) + l.x;
+        return vec4<f32>(rgb * cover, a * cover);
     }
+    let base = magnified(px, p);
+    var c = vec3<f32>(bilinear(base + off * (1.0 + disp), p).r, bilinear(base + off, p).g, bilinear(base + off * (1.0 - disp), p).b);
     let luma = c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
     c = clamp(vec3<f32>(luma) + (c - vec3<f32>(luma)) * p.look.x, vec3<f32>(0.0), vec3<f32>(1.0));
-    let ta = p.tint.w;
     c = c * (1.0 - ta) + p.tint.rgb * ta;
-    let scale = p.radii.w;
-    let rt = clamp(-d / (1.5 * scale), 0.0, 1.0);
-    let fresnel = (1.0 - rt) * (1.0 - rt);
-    let light = 0.65 - 0.35 * n.y;
-    let rim = clamp(p.look.w * fresnel * light * 0.6, 0.0, 1.0);
-    let dd = (px - p.spec.xy) / max(p.spec.z, 1.0);
-    let spec = clamp(p.look2.x * exp(-dot(dd, dd)) * 0.35, 0.0, 1.0);
+    let l = lit(depth, n, bend, p);
     let noise = (grain(u32(px.x), u32(px.y)) - 0.5) * p.look2.y;
-    c += (vec3<f32>(1.0) - c) * rim;
-    c += (vec3<f32>(1.0) - c) * spec;
+    c = clamp(c + vec3<f32>(l.y), vec3<f32>(0.0), vec3<f32>(1.0));
+    c += (vec3<f32>(1.0) - c) * l.x;
     c = clamp(c + vec3<f32>(noise), vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(c * cover, cover);
 }

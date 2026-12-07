@@ -34,9 +34,12 @@ pub(crate) fn place_absolute<C, N: LayoutNode<C>>(child: &mut N, cx: &mut C, cb:
             _ => None,
         });
         // A float is drawn above everything and not cut off, so it is not held to the room its
-        // parent has left: without a size it takes its content's.
+        // parent has left: without a size it takes its content's. So does any box's height when one
+        // of its sides is free, as in CSS: a card pinned by its bottom over the bar that opens it is
+        // as tall as what it holds, though that is taller than the bar.
+        let open_side = axis == Axis::Y && (start.is_none() || end.is_none());
         let offer = match decided {
-            None if cs.float => Avail::MaxContent,
+            None if cs.float || open_side => Avail::MaxContent,
             _ => Avail::Definite(decided.unwrap_or_else(|| (room - start.unwrap_or(0.0) - end.unwrap_or(0.0) - ms - me).max(0.0))),
         };
         match axis {

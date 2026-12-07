@@ -164,7 +164,8 @@ impl Renderer {
             targets.push(target);
         }
 
-        self.plan(commands, scale, size_px, &targets, clear.is_some());
+        // Only the frame itself has what is behind its glass in it: a layer is drawn apart, on nothing.
+        self.plan(commands, scale, size_px, &targets, clear.is_some() && depth == 0);
         let viewport = [size_px.0 as f32, size_px.1 as f32];
         self.quads.upload(&self.device, &self.queue, &self.scratch_quads, viewport);
         self.images.upload(&self.device, &self.queue, &self.scratch_images, viewport);

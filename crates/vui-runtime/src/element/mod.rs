@@ -126,6 +126,13 @@ pub struct Decor {
     pub glass_lens: f32,
     /// How far the glass blurs what is behind it, in points, in place of the theme's.
     pub glass_blur: Option<f32>,
+    /// How much the glass enlarges what is behind it, in place of the theme's (1 is none).
+    pub glass_magnify: Option<f32>,
+    /// How far, in points, the glass reaches to join a [`poured`](Decor::poured) child into one
+    /// liquid shape; 0 joins none.
+    pub glass_pour: f32,
+    /// The box is part of its parent's glass, poured out of it, and draws no glass of its own.
+    pub poured: bool,
     /// A gradient over the fill, drawn by the renderer's shading pass.
     pub gradient: Option<vui_core::shading::Gradient>,
     /// A border coloured by a gradient, this many points wide.
@@ -157,6 +164,9 @@ impl Default for Decor {
             glass_opacity: None,
             glass_lens: 1.0,
             glass_blur: None,
+            glass_magnify: None,
+            glass_pour: 0.0,
+            poured: false,
             gradient: None,
             gradient_border: None,
             radius: Radius::None,
@@ -178,6 +188,9 @@ impl Decor {
         }
         if let Some(b) = self.glass_blur {
             g.blur = b;
+        }
+        if let Some(m) = self.glass_magnify {
+            g.magnify = m;
         }
         let k = self.glass_lens;
         g.refraction *= k;
@@ -469,5 +482,7 @@ mod glass_tuning {
         assert!(g.specular > theme.specular);
         let d = Decor { glass_blur: Some(8.0), ..Decor::default() };
         assert_eq!(d.tuned_glass(&theme).blur, 8.0);
+        let d = Decor { glass_magnify: Some(1.3), ..Decor::default() };
+        assert_eq!(d.tuned_glass(&theme).magnify, 1.3);
     }
 }
