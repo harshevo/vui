@@ -117,6 +117,8 @@ pub(crate) enum Request<M> {
     Notify(Notification, Option<Box<dyn FnOnce(NotificationResponse) -> M>>),
     FullScreen(Option<bool>),
     Raise,
+    #[cfg(debug_assertions)]
+    ToggleFeedback,
 }
 
 /// Where background tasks send their answers.
@@ -223,6 +225,12 @@ impl<M: 'static> Cx<M> {
 
     pub fn toggle_full_screen(&mut self) {
         self.requests.push(Request::FullScreen(None));
+    }
+
+    /// Toggles the developer feedback picker in this window.
+    #[cfg(debug_assertions)]
+    pub fn toggle_feedback(&mut self) {
+        self.requests.push(Request::ToggleFeedback);
     }
 
     /// Brings the window to the front: the person asked again for something it already shows,

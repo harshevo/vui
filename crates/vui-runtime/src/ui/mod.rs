@@ -11,6 +11,8 @@ pub(crate) use tree::*;
 use view::*;
 mod clock;
 mod devtools;
+#[cfg(debug_assertions)]
+mod feedback;
 mod platform;
 mod preferences;
 mod query;
@@ -526,6 +528,12 @@ impl<M: 'static> Ui<M> {
     /// Feeds one platform event in.
     pub fn handle(&mut self, event: Event) {
         self.sync();
+        #[cfg(debug_assertions)]
+        if self.feedback_event(&event) {
+            self.pump();
+            self.sync();
+            return;
+        }
         if let Event::Key(key) = &event
             && self.devtools_key(key)
         {

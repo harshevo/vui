@@ -11,6 +11,14 @@ const WIDTH: f32 = 440.0;
 /// dimmed page around it or Escape sends `on_close`; Tab stays inside it while it shows. Show it while
 /// the app wants it open: `self.confirming.then(|| dialog(Msg::Cancel, (...)))`.
 pub fn dialog<M: Clone + 'static>(on_close: M, content: impl IntoChildren<M>) -> Div<M> {
+    dialog_surface(on_close, content, true)
+}
+
+pub fn solid_dialog<M: Clone + 'static>(on_close: M, content: impl IntoChildren<M>) -> Div<M> {
+    dialog_surface(on_close, content, false)
+}
+
+fn dialog_surface<M: Clone + 'static>(on_close: M, content: impl IntoChildren<M>, glass: bool) -> Div<M> {
     let card = column::<M>()
         .width(WIDTH)
         .max_width(pct(92.0))
@@ -21,13 +29,13 @@ pub fn dialog<M: Clone + 'static>(on_close: M, content: impl IntoChildren<M>) ->
         .bg(Tone::Bg)
         .rounded(Radius::Panel)
         .shadow(Shadow::FLOATING)
-        .floating_glass()
         .role(Role::Dialog)
         .trap_focus()
         .on_dismiss(on_close)
         .transition(Spring::SNAPPY)
         .appear()
         .children(content);
+    let card = if glass { card.floating_glass() } else { card };
     div()
         .key("vui-dialog")
         .fixed()

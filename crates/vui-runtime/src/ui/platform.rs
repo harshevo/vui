@@ -57,6 +57,11 @@ impl<M: 'static> Ui<M> {
                 }
                 Request::FullScreen(on) => Effect::FullScreen(on),
                 Request::Raise => Effect::Raise,
+                #[cfg(debug_assertions)]
+                Request::ToggleFeedback => {
+                    self.toggle_feedback();
+                    continue;
+                }
             };
             self.core.out.effects.push(effect);
         }

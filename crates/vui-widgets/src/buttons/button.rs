@@ -45,6 +45,7 @@ pub struct Button<M: 'static> {
 builder!(Button<M> => ItemWidget<M>);
 
 impl<M: 'static> Button<M> {
+    #[cfg_attr(debug_assertions, track_caller)]
     fn new(label: String) -> Button<M> {
         let mut spec = Spec::new(label, Role::Button);
         spec.weight = 500;
@@ -161,11 +162,13 @@ impl<M: 'static> Button<M> {
 }
 
 /// A button with a label. Secondary unless told otherwise: `button("Save").primary().on_click(Msg::Save)`.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn button<M: 'static>(label: impl Into<String>) -> Button<M> {
     Button::new(label.into())
 }
 
 /// A button that is only an icon. `name` is what a screen reader says: the icon cannot say it.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn icon_button<M: 'static>(icon: Icon, name: impl Into<String>) -> Button<M> {
     Button::new(String::new()).icon(icon).ghost().square_icon().name(name)
 }

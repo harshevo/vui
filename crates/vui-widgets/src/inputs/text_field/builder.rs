@@ -10,6 +10,7 @@ pub struct TextField<M: 'static> {
 }
 
 impl<M: 'static> TextField<M> {
+    #[cfg_attr(debug_assertions, track_caller)]
     fn new(value: impl Into<String>, spec: Spec) -> TextField<M> {
         let field = TextField {
             base: Base::new(),
@@ -163,20 +164,24 @@ pub(crate) const FIELD: Spec = Spec {
 };
 
 /// A single-line field showing `value`.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn text_field<M: 'static>(value: impl Into<String>) -> TextField<M> {
     TextField::new(value, FIELD)
 }
 
 /// A field for several lines. Three tall until `rows` or `max_rows` say otherwise.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn text_area<M: 'static>(value: impl Into<String>) -> TextField<M> {
     TextField::new(value, Spec { multiline: true, rows: 3, ..FIELD })
 }
 
 /// A field for finding things: a magnifier, a button that clears it, and the search role.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn search_field<M: 'static>(value: impl Into<String>) -> TextField<M> {
     TextField::new(value, Spec { search: true, clearable: true, leading: Some(set::SEARCH), ..FIELD }).placeholder("Search")
 }
 
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn password_field<M: 'static>(value: impl Into<String>) -> TextField<M> {
     TextField::new(value, Spec { password: true, ..FIELD })
 }

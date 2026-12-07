@@ -115,6 +115,7 @@ pub struct Label<M: 'static> {
 crate::builder!(Label<M> => LabelWidget);
 
 impl<M: 'static> Label<M> {
+    #[cfg_attr(debug_assertions, track_caller)]
     fn new(text: impl Into<String>, role: TextRole) -> Label<M> {
         Label {
             base: Base::new(),
@@ -189,16 +190,19 @@ impl<M: 'static> Label<M> {
 }
 
 /// Body text.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn label<M: 'static>(text: impl Into<String>) -> Label<M> {
     Label::new(text, TextRole::Body)
 }
 
 /// A heading.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn title<M: 'static>(text: impl Into<String>) -> Label<M> {
     Label::new(text, TextRole::Title)
 }
 
 /// Small print: times, counts, hints.
+#[cfg_attr(debug_assertions, track_caller)]
 pub fn small<M: 'static>(text: impl Into<String>) -> Label<M> {
     Label::new(text, TextRole::Small)
 }

@@ -49,5 +49,5 @@ pub use media::{PdfView, Video, WebView, pdf_view, video, web_view};
 pub use navigation::*;
 pub use overlay::{
     Command, Edge, Popover, Side, command, command_palette, context_menu, drawer, hover_card, sheet, dialog, dialog_actions, dropdown, menu, menu_check, menu_heading, menu_item, menu_separator, panel, popover,
-    select, toast, toasts,
+    select, solid_dialog, toast, toasts,
 };

@@ -55,6 +55,10 @@ impl<M: 'static> Ui<M> {
     /// True when a press at `p` should move the window: it lands in an element marked
     /// [`window_drag`](crate::Builder::window_drag) and on nothing inside it that takes clicks or focus.
     pub fn drags_window(&mut self, p: Point) -> bool {
+        #[cfg(debug_assertions)]
+        if self.devtools.feedback.active {
+            return false;
+        }
         self.sync();
         let Some(root) = self.root.as_ref() else { return false };
         let Some(path) = hit(root, p) else { return false };

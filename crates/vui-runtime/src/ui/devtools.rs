@@ -16,6 +16,8 @@ const WINDOW: usize = 60;
 pub(crate) struct DevTools {
     pub inspect: bool,
     pub stats: bool,
+    #[cfg(debug_assertions)]
+    pub feedback: feedback::Feedback,
     /// The last frames' steps, in seconds.
     steps: Vec<f32>,
     /// How long the last paint took, layout included, in milliseconds.
@@ -25,7 +27,14 @@ pub(crate) struct DevTools {
 impl Default for DevTools {
     fn default() -> DevTools {
         let on = |name: &str| std::env::var(name).is_ok_and(|v| v == "1");
-        DevTools { inspect: on("VUI_INSPECT"), stats: on("VUI_STATS"), steps: Vec::new(), paint_ms: 0.0 }
+        DevTools {
+            inspect: on("VUI_INSPECT"),
+            stats: on("VUI_STATS"),
+            #[cfg(debug_assertions)]
+            feedback: feedback::Feedback::default(),
+            steps: Vec::new(),
+            paint_ms: 0.0,
+        }
     }
 }
 
@@ -90,6 +99,10 @@ impl<M: 'static> Ui<M> {
         }
         if self.devtools.stats {
             self.paint_stats(&mut scene);
+        }
+        #[cfg(debug_assertions)]
+        if self.devtools.feedback.active {
+            self.paint_feedback(&mut scene);
         }
         scene
     }

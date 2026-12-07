@@ -291,6 +291,8 @@ impl Application {
         let scale = window.backingScaleFactor() as f32;
         let mut ui = Ui::with_app(self.res.clone(), size, scale, app);
         ui.set_clipboard(Rc::new(Pasteboard));
+        #[cfg(debug_assertions)]
+        ui.set_feedback_window(window.title().to_string());
         ui.set_transparent(transparent);
         ui.set_system_mode(view.system_mode());
         ui.set_preferences(frames::system_preferences());

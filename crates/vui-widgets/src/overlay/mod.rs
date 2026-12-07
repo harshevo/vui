@@ -16,7 +16,7 @@ mod toast;
 
 pub use command_palette::{Command, command, command_palette};
 pub use context_menu::context_menu;
-pub use dialog::{dialog, dialog_actions};
+pub use dialog::{dialog, dialog_actions, solid_dialog};
 pub use drawer::{Edge, drawer, sheet};
 pub use hover_card::hover_card;
 pub use menu::{menu, menu_check, menu_heading, menu_item, menu_separator};

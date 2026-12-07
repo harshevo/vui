@@ -162,6 +162,8 @@ impl Application {
         let scale = window.scale_factor() as f32;
         let mut ui = Ui::with_app(self.res.clone(), size, scale, app);
         ui.set_clipboard(Rc::new(SystemClipboard::new()));
+        #[cfg(debug_assertions)]
+        ui.set_feedback_window(window.title());
         ui.set_transparent(transparent);
         ui.set_system_mode(mode(window.theme()));
 

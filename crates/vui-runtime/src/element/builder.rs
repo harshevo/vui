@@ -15,6 +15,21 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Points developer feedback at this call site, for example where a custom component is used.
+    #[cfg_attr(debug_assertions, track_caller)]
+    fn source_here(self) -> Self {
+        #[cfg(debug_assertions)]
+        {
+            let mut builder = self;
+            builder.base_mut().source = Some(std::panic::Location::caller());
+            builder
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            self
+        }
+    }
+
     /// The fill behind the element.
     fn bg(mut self, fill: impl Into<Fill>) -> Self {
         self.base_mut().decor.fill = fill.into();

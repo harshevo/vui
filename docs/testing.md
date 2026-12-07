@@ -122,7 +122,7 @@ VUI_RENDERER=cpu cargo test --workspace   # what a GPU-less CI machine runs
 
 ## Looking inside a running app
 
-Every vui window has two overlays for finding out why something looks the way it does:
+VUI includes tools for inspecting a running window:
 
 - **The inspector** (Cmd-Option-I) outlines the element under the pointer, shades its padding, and
   shows a card with its widget, key, size and position, padding, accessibility role, and how deep
@@ -138,3 +138,25 @@ VUI_INSPECT=1 VUI_STATS=1 cargo run -p vui --example dashboard
 
 From code, use `Ui::set_inspector(true)` and `Ui::set_frame_stats(true)`. They work headless too, so
 a test can render a frame with the inspector on and save it.
+
+### Copy visual feedback for a coding agent
+
+In a desktop debug build, press **Cmd–Option–F** on macOS or **Ctrl–Alt–F** on Windows and Linux.
+Click an outlined widget, write a note, and choose **Save note**. Use **Shift–Enter** for a new line.
+Pick more widgets or open **Review** to select, edit, or delete saved feedback.
+
+Use **Instructions** in Review to add directions that apply to the whole batch. **Copy all** or
+the platform's Copy shortcut exports a Markdown prompt with standard coding-agent instructions,
+your additional directions, and a numbered list of requests. The Markdown reflects the current notes.
+
+While picking, use **↑** and **↓** to move between the widget and its containers. In Review,
+the arrow keys move between notes, **Enter** edits the selected note, and **Delete** removes it.
+**Delete all** clears saved notes. **Undo** or the platform's Undo shortcut restores the last
+change. **Tab** moves the panel to the opposite edge of the window. **Escape** cancels a draft,
+returns to picking, or closes the picker. Saved notes and prompt instructions last until the
+window closes.
+
+The export includes the widget path and keys, Rust source where available, click position, bounds,
+padding, gap, viewport, scale, and color mode. Common builders record their call site. Use
+`.source_here()` when a custom component should point to where the application places it.
+The picker operates on VUI widgets, including the placeholders for native content.

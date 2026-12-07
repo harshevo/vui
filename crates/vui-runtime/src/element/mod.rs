@@ -251,6 +251,8 @@ pub struct Base<M> {
     pub(crate) input: Input<M>,
     pub(crate) a11y: A11y,
     pub(crate) key: Option<Key>,
+    #[cfg(debug_assertions)]
+    pub(crate) source: Option<&'static std::panic::Location<'static>>,
     pub(crate) transition: Option<Spring>,
     pub(crate) appear: bool,
     /// Its entrance (and exit) moves across from the left instead of up from below.
@@ -274,6 +276,8 @@ impl<M> Default for Base<M> {
             input: Input::default(),
             a11y: A11y::default(),
             key: None,
+            #[cfg(debug_assertions)]
+            source: None,
             transition: None,
             appear: false,
             appear_beside: false,
@@ -286,8 +290,13 @@ impl<M> Default for Base<M> {
 }
 
 impl<M> Base<M> {
+    #[cfg_attr(debug_assertions, track_caller)]
     pub fn new() -> Base<M> {
-        Base::default()
+        Self {
+            #[cfg(debug_assertions)]
+            source: Some(std::panic::Location::caller()),
+            ..Self::default()
+        }
     }
 
     pub fn style_mut(&mut self) -> &mut Style {
@@ -350,8 +359,23 @@ impl<M: 'static> Element<M> {
 
     fn map_rc<N: 'static>(self, f: &Rc<dyn Fn(M) -> N>) -> Element<N> {
         let Element { base, widget, children, lazy } = self;
-        let Base { style, rules, decor, input, a11y, key, transition, appear, appear_beside, disappear, elastic, ease_height, glide } = base;
-        let base = Base { style, rules, decor, input: input.map(f), a11y, key, transition, appear, appear_beside, disappear, elastic, ease_height, glide };
+        let base = Base {
+            style: base.style,
+            rules: base.rules,
+            decor: base.decor,
+            input: base.input.map(f),
+            a11y: base.a11y,
+            key: base.key,
+            #[cfg(debug_assertions)]
+            source: base.source,
+            transition: base.transition,
+            appear: base.appear,
+            appear_beside: base.appear_beside,
+            disappear: base.disappear,
+            elastic: base.elastic,
+            ease_height: base.ease_height,
+            glide: base.glide,
+        };
         let widget: Box<dyn Erased<N>> = Box::new(Mapped { inner: widget, f: f.clone() });
         let lazy = lazy.map(|l| l.map(f));
         Element { base, widget, children: children.into_iter().map(|c| c.map_rc(f)).collect(), lazy }

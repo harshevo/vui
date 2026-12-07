@@ -376,6 +376,8 @@ pub(crate) struct Bar {
 pub(crate) struct Node<M: 'static> {
     pub id: NodeId,
     pub key: Option<Key>,
+    #[cfg(debug_assertions)]
+    pub source: Option<&'static std::panic::Location<'static>>,
     pub widget: Box<dyn Erased<M>>,
     pub state: Box<dyn Any>,
     /// The element's own style, before its responsive rules.
