@@ -29,11 +29,13 @@ pub struct DockPanel<M: 'static> {
     /// and so does the room a drag gives it.
     pub max_width: Option<f32>,
     pub max_height: Option<f32>,
+    /// Optional surface fills at rest and when focused.
+    pub surface: Option<(Fill, Fill)>,
 }
 
 impl<M: 'static> DockPanel<M> {
     pub fn new(title: impl Into<String>, body: impl IntoElement<M>) -> DockPanel<M> {
-        DockPanel { title: title.into(), body: body.into_element(), tools: None, views: None, menu: Vec::new(), max_width: None, max_height: None }
+        DockPanel { title: title.into(), body: body.into_element(), tools: None, views: None, menu: Vec::new(), max_width: None, max_height: None, surface: None }
     }
 
     /// The widest the panel's card gets.
@@ -60,6 +62,11 @@ impl<M: 'static> DockPanel<M> {
 
     pub fn menu(mut self, items: Vec<Element<M>>) -> Self {
         self.menu = items;
+        self
+    }
+
+    pub fn surface(mut self, rest: Fill, focused: Fill) -> Self {
+        self.surface = Some((rest, focused));
         self
     }
 }
@@ -274,13 +281,13 @@ where
         parts.push(own);
         mosts.push((p.clone(), own));
         if i == active {
-            let DockPanel { title, body: content, tools, views, menu, .. } = drawn;
+            let DockPanel { title, body: content, tools, views, menu, surface, .. } = drawn;
             body = Some(content);
-            shown = Some((title, tools, views, menu));
+            shown = Some((title, tools, views, menu, surface));
         }
     }
     let limit = Limit::of_stack(&parts);
-    let (Some((shown_title, tools, views, own_items)), Some(current)) = (shown, tabs.get(active).cloned()) else { return (column(), limit) };
+    let (Some((shown_title, tools, views, own_items, surface)), Some(current)) = (shown, tabs.get(active).cloned()) else { return (column(), limit) };
     let several = tabs.len() > 1;
     let menu_open = d.menu.as_ref().is_some_and(|m| tabs.contains(m));
     let zoomed = d.zoomed().is_some_and(|z| tabs.contains(z));
@@ -390,7 +397,7 @@ where
     // into its tile: by the name of every panel in it, so a panel that joins it or leaves it takes
     // the nearest of the places it was drawn at. A card new to the dock pops in.
     // Keyed by its panel, so a card that closes is not taken for the one beside it: it pops out.
-    let card = raised(&shown_title, focused, card).key(format!("pane-{shown_title}")).glide_as(titles.iter().map(|(_, t, _)| format!("card-{t}")));
+    let card = raised_with_surface(&shown_title, focused, card, surface).key(format!("pane-{shown_title}")).glide_as(titles.iter().map(|(_, t, _)| format!("card-{t}")));
     // While a drag is on, the card says where it is, for the drag to aim at.
     let card = match &d.drag {
         Some(_) => {
@@ -413,13 +420,19 @@ const FADED: f32 = 0.55;
 /// keys the lift, `card` is what sits on it. For an app's own cards that sit beside the dock's, so
 /// they all look alike.
 pub fn raised<M: 'static>(name: &str, focused: bool, card: Div<M>) -> Div<M> {
+    raised_with_surface(name, focused, card, None)
+}
+
+/// A raised card with optional fills at rest and when focused.
+pub fn raised_with_surface<M: 'static>(name: &str, focused: bool, card: Div<M>, surface: Option<(Fill, Fill)>) -> Div<M> {
+    let (rest, up) = surface.unwrap_or((Fill::Tone(Tone::Bg, FADED), Tone::Bg.into()));
     let surface = lift(focused)
         .key(format!("lift-{name}"))
         .grow(1.0)
         .min_width(0.0)
         .min_height(0.0)
         .rounded(Radius::Card)
-        .surface(Fill::Tone(Tone::Bg, FADED), Tone::Bg)
+        .surface(rest, up)
         .shadow(Shadow { blur: 30.0, y: 12.0, spread: -8.0, alpha: 0.2 })
         .ring(Tone::Accent)
         .child(card.rounded(Radius::Card));

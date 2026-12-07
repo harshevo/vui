@@ -31,6 +31,7 @@ pub struct CpuRenderer {
     canvas: Canvas,
     glyphs: glyphs::Glyphs,
     pictures: pictures::Pictures,
+    shading: shading::Shading,
     /// One canvas per depth that layers are drawn into.
     layers: Vec<Canvas>,
 }
@@ -39,7 +40,7 @@ impl CpuRenderer {
     /// `resources` must be the same `Resources` that shaped the text and registered the images in the
     /// scenes you render.
     pub fn new(resources: Resources) -> CpuRenderer {
-        CpuRenderer { resources, canvas: Canvas::new(0, 0), glyphs: Default::default(), pictures: Default::default(), layers: Vec::new() }
+        CpuRenderer { resources, canvas: Canvas::new(0, 0), glyphs: Default::default(), pictures: Default::default(), shading: Default::default(), layers: Vec::new() }
     }
 
     pub fn fonts(&self) -> &Fonts {
@@ -58,6 +59,7 @@ impl CpuRenderer {
         self.draw(&mut canvas, &scene.commands, scene.scale, 0);
         self.canvas = canvas;
         self.pictures.end_frame();
+        self.shading.end_frame();
         &self.canvas
     }
 
@@ -69,7 +71,7 @@ impl CpuRenderer {
                 Command::Text(t) => self.glyphs.draw(canvas, &self.resources.fonts, t, scale),
                 Command::Mesh(m) => triangles::mesh(canvas, m, scale),
                 Command::Custom(c) if c.pass == vui_core::effects::PASS => shapes::effect(canvas, c, scale),
-                Command::Custom(c) if c.pass == vui_core::shading::PASS => shading::shade(canvas, c, scale),
+                Command::Custom(c) if c.pass == vui_core::shading::PASS => self.shading.draw(canvas, c, scale, depth == 0),
                 Command::Custom(c) if c.pass == vui_core::glass::PASS => glass::draw(canvas, c, scale),
                 Command::Custom(_) => {}
                 Command::Layer(l) => self.layer(canvas, l, scale, depth),

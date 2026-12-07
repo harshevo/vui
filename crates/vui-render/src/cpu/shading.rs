@@ -9,7 +9,7 @@ use vui_core::shading::oklab_to_linear;
 use super::canvas::{Canvas, Span};
 use super::pictures::to_srgb;
 use super::shapes::rounded_box;
-use crate::shading::{floats, hash};
+use crate::shading::{FLOATS, floats, hash};
 
 type V4 = [f32; 4];
 
@@ -47,8 +47,75 @@ fn smooth01(x: f32) -> f32 {
     s * s * (3.0 - 2.0 * s)
 }
 
-pub(crate) fn shade(canvas: &mut Canvas, cmd: &CustomCmd, scale: f32) {
-    let e = floats(cmd, [canvas.width as f32, canvas.height as f32], scale);
+#[derive(Default)]
+pub(crate) struct Shading {
+    backdrop: Option<Backdrop>,
+    used: bool,
+}
+
+struct Backdrop {
+    key: [f32; FLOATS],
+    runs: Option<Vec<(u32, [u8; 4])>>,
+}
+
+impl Shading {
+    pub(crate) fn draw(&mut self, canvas: &mut Canvas, cmd: &CustomCmd, scale: f32, root: bool) {
+        let (width, height) = (canvas.width as f32, canvas.height as f32);
+        let e = floats(cmd, [width, height], scale);
+        let stops = ((e[40] + 0.5) as usize).min(4);
+        let covers = |area: &[f32]| area[0] <= 0.0 && area[1] <= 0.0 && area[0] + area[2] >= width && area[1] + area[3] >= height;
+        // Only a fully opaque, rectangular backdrop can replace the destination byte for byte.
+        let cacheable = root && e[12] == 1.0 && e[13] == 0.0 && e[41] <= 0.0 && stops > 0
+            && (0..stops).all(|i| e[23 + 4 * i] == 1.0)
+            && covers(&e[0..4]) && covers(&e[8..12])
+            && e[4] <= 0.0 && e[5] <= 0.0 && e[6] >= width && e[7] >= height
+            && canvas.pixels().len() >= 1024 * 1024;
+        if !cacheable {
+            shade(canvas, &e, scale);
+            return;
+        }
+        self.used = true;
+        if let Some(backdrop) = &self.backdrop && backdrop.key == e {
+            if let Some(runs) = &backdrop.runs {
+                let mut pixels = canvas.pixels_mut();
+                for &(count, rgba) in runs {
+                    let (run, rest) = pixels.split_at_mut(count as usize);
+                    run.fill(rgba);
+                    pixels = rest;
+                }
+            } else {
+                shade(canvas, &e, scale);
+            }
+            return;
+        }
+        shade(canvas, &e, scale);
+        self.backdrop = Some(Backdrop { key: e, runs: compress(canvas.pixels()) });
+    }
+
+    pub(crate) fn end_frame(&mut self) {
+        if !std::mem::take(&mut self.used) {
+            self.backdrop = None;
+        }
+    }
+}
+
+fn compress(bytes: &[u8]) -> Option<Vec<(u32, [u8; 4])>> {
+    const MAX_RUNS: usize = 4 * 1024 * 1024 / size_of::<(u32, [u8; 4])>();
+    let mut runs: Vec<(u32, [u8; 4])> = Vec::new();
+    for &pixel in bytes.as_chunks::<4>().0 {
+        if let Some((count, rgba)) = runs.last_mut() && *rgba == pixel && *count < u32::MAX {
+            *count += 1;
+        } else {
+            if runs.len() == MAX_RUNS {
+                return None;
+            }
+            runs.push((1, pixel));
+        }
+    }
+    Some(runs)
+}
+
+fn shade(canvas: &mut Canvas, e: &[f32; FLOATS], scale: f32) {
     let (area, clip, shape, head, params) = (&e[0..4], &e[4..8], &e[8..12], &e[12..16], &e[16..20]);
     let stops: [V4; 4] = std::array::from_fn(|i| [e[20 + i * 4], e[21 + i * 4], e[22 + i * 4], e[23 + i * 4]]);
     let pos = [e[36], e[37], e[38], e[39]];
@@ -140,5 +207,28 @@ pub(crate) fn shade(canvas: &mut Canvas, cmd: &CustomCmd, scale: f32) {
             };
             canvas.blend(x, y, colour.map(|v| v * cover));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vui_core::{Color, Theme, rect, shading::{Gradient, fill}};
+
+    #[test]
+    fn a_cached_backdrop_is_identical_over_different_frames() {
+        let mut canvas = Canvas::new(640, 480);
+        let command = fill(rect(0.0, 0.0, 640.0, 480.0), 0.0, &Gradient::radial([Color::WHITE, Color::BLACK]), &Theme::dark().palette);
+        let mut shading = Shading::default();
+        shading.draw(&mut canvas, &command, 1.0, true);
+        assert!(shading.backdrop.as_ref().and_then(|backdrop| backdrop.runs.as_ref()).is_some());
+        let first = canvas.pixels().to_vec();
+        shading.end_frame();
+        canvas.clear(Color::WHITE.premultiplied());
+        shading.draw(&mut canvas, &command, 1.0, true);
+        assert_eq!(canvas.pixels(), first);
+        shading.end_frame();
+        shading.end_frame();
+        assert!(shading.backdrop.is_none());
     }
 }

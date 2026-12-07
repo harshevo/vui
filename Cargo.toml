@@ -48,6 +48,7 @@ print_stdout = "warn"
 # dependencies are optimised even in dev and test profiles.
 [profile.dev.package."*"]
 opt-level = 2
+debug = 0
 
 [profile.dev]
 opt-level = 1

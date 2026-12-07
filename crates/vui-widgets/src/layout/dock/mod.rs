@@ -69,7 +69,7 @@ mod tests;
 
 use vui_core::{Edge, Rect};
 
-pub use draw::{DockPanel, dock, raised};
+pub use draw::{DockPanel, dock, raised, raised_with_surface};
 pub use tree::{DockTree, Node, SplitAxis, Zone};
 
 /// The smallest a pane may be dragged to, in points.

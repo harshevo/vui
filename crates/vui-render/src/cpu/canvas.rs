@@ -76,6 +76,10 @@ impl Canvas {
         &self.data
     }
 
+    pub(crate) fn pixels_mut(&mut self) -> &mut [[u8; 4]] {
+        self.data.as_chunks_mut::<4>().0
+    }
+
     pub(crate) fn bounds(&self) -> Span {
         Span { x0: 0, y0: 0, x1: self.width as i32, y1: self.height as i32 }
     }
