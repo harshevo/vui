@@ -33,8 +33,8 @@ use crate::theme::{Glass, Mode, Theme};
 use toml::{Table, Value};
 
 /// The built-in theme names: the app's own, Porcelain (Paper or Graphite on glass, by the mode), and
-/// the palette's eleven (`crate::palette::THEMES`), six light then five dark.
-pub const THEMES: [&str; 13] = ["vmac-classic", "porcelain", "paper", "stone", "sky", "coral", "amber", "mist", "slate", "graphite", "indigo", "sage", "crimson"];
+/// the palette themes (`crate::palette::THEMES`), light then dark.
+pub const THEMES: [&str; 14] = ["vmac-classic", "porcelain", "paper", "stone", "sky", "coral", "amber", "mist", "slate", "graphite", "indigo", "sage", "crimson", "pitch-black"];
 
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub enum ModeChoice {
@@ -390,7 +390,7 @@ fn under(bottom: Table, top: Table) -> Table {
 }
 
 /// A built-in theme in `mode`. Porcelain is Paper on glass in light mode and Graphite on glass in
-/// dark; each of the palette's eleven is its own mode whatever `mode` says, Graphite on glass as it
+/// dark; each palette theme has its own mode whatever `mode` says, Graphite on glass as it
 /// always was.
 pub fn named(name: &str, mode: Mode) -> Option<Theme> {
     match (name, mode) {

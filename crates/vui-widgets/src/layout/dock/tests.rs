@@ -309,3 +309,19 @@ fn a_panel_lands_in_the_room_the_drop_showed() {
     assert_eq!(sizes(&children[1]), vec![0.0, shown.h]);
     assert_eq!(600.0 - shown.h - GAP, shown.h, "two halves");
 }
+
+#[test]
+fn a_configured_gap_is_used_for_the_preview_and_a_drop_beside_a_sized_pane() {
+    let mut d = Docking::new(two());
+    d.panel_gap = Some(20.0);
+    d.update(DockMsg::Drag("news"));
+    d.update(DockMsg::Frame("watch", WATCH));
+    d.update(DockMsg::Frame("chart", rect(WATCH.right() + 20.0, CHART.y, CHART.w - 12.0, CHART.h)));
+    let aim = Aim::new(&d, d.drag.as_ref().unwrap(), Limit::default(), Vec::new());
+    let target = aim.at(pt(WATCH.right() - 40.0, WATCH.center().y), AREA).unwrap();
+    assert_eq!(target.place, Place::Beside { target: "watch", side: Edge::Right, size: 140.0 });
+    assert_eq!(target.rect.x, 160.0);
+    d.update(DockMsg::Aim(Some(target)));
+    d.update(DockMsg::Drop);
+    assert_eq!(sizes(&d.tree.root), vec![140.0, 140.0, 0.0]);
+}

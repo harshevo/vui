@@ -68,8 +68,9 @@ mod tree;
 mod tests;
 
 use vui_core::{Edge, Rect};
+use vui_runtime::Radius;
 
-pub use draw::{DockPanel, dock, raised, raised_with_surface};
+pub use draw::{DockPanel, dock, raised, raised_with_radius, raised_with_surface};
 pub use tree::{DockTree, Node, SplitAxis, Zone};
 
 /// The smallest a pane may be dragged to, in points.
@@ -126,8 +127,8 @@ impl Limit {
     /// The panes of a split put together. Along the split they add up, with the gaps, only when
     /// every one has a most (one without takes whatever is left). Across it each pane is as tall
     /// as the split, so the strictest of them holds.
-    fn of_split(axis: SplitAxis, parts: &[Limit]) -> Limit {
-        let along: Option<f32> = parts.iter().map(|l| l.along(axis)).sum::<Option<f32>>().map(|s| s + GAP * parts.len().saturating_sub(1) as f32);
+    fn of_split(axis: SplitAxis, parts: &[Limit], gap: f32) -> Limit {
+        let along: Option<f32> = parts.iter().map(|l| l.along(axis)).sum::<Option<f32>>().map(|s| s + gap * parts.len().saturating_sub(1) as f32);
         let across = parts.iter().filter_map(|l| if axis == SplitAxis::Row { l.h } else { l.w }).reduce(f32::min);
         if axis == SplitAxis::Row { Limit { w: along, h: across } } else { Limit { w: across, h: along } }
     }
@@ -236,12 +237,19 @@ pub struct Docking<P> {
     /// the dock), named by its tooltip and accessible name, keyed `tab-{title}`; a card holding
     /// several panels keeps a chevron, keyed `panels-{title}`, that opens their menu. On by default.
     pub grip: bool,
+    /// Explicit spacing between panes, retained when the layout is locked.
+    pub panel_gap: Option<f32>,
+    pub panel_radius: Radius,
     undo: Vec<DockTree<P>>,
 }
 
 impl<P: Clone + PartialEq> Docking<P> {
     pub fn new(tree: DockTree<P>) -> Docking<P> {
-        Docking { tree, drag: None, locked: false, menu: None, zoom: None, used: None, titles: true, grip: true, undo: Vec::new() }
+        Docking { tree, drag: None, locked: false, menu: None, zoom: None, used: None, titles: true, grip: true, panel_gap: None, panel_radius: Radius::Card, undo: Vec::new() }
+    }
+
+    pub fn gap(&self) -> f32 {
+        self.panel_gap.unwrap_or(if self.locked { 0.0 } else { GAP })
     }
 
     /// Keeps the tree as it is now as one undo step: before the app changes it itself.
@@ -307,16 +315,17 @@ impl<P: Clone + PartialEq> Docking<P> {
             DockMsg::Drop => {
                 let drag = self.drag.take()?;
                 let place = drag.target.map(|t| t.place);
+                let gap = self.gap();
                 if !self.tree.contains(&drag.panel) {
                     // From outside: it lands where the highlight showed, and nowhere does nothing.
                     let place = place.filter(|p| *p != Place::Stay)?;
                     self.remember();
-                    self.tree.land(drag.panel.clone(), &place);
+                    self.tree.land_with_gap(drag.panel.clone(), &place, gap);
                     return Some(DockEvent::Inserted(drag.panel));
                 }
                 let Some(place) = place else { return Some(DockEvent::TearOff(drag.panel)) };
                 let before = self.tree.clone();
-                if self.tree.relocate(&drag.panel, &place) {
+                if self.tree.relocate_with_gap(&drag.panel, &place, gap) {
                     self.keep(before);
                 }
             }

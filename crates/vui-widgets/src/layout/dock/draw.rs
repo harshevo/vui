@@ -6,7 +6,7 @@ use vui_icons::set as icon_set;
 use vui_runtime::{Align, Builder, Div, Element, IntoElement, Overflow, Parent, Radius, Styled, column, div, row, small};
 
 use super::snap::Aim;
-use super::{DEFAULT_PANE, DockDrag, DockMsg, Docking, GAP, Limit, MIN_GROWER, MIN_PANE, MIN_SIZED, Node, Place, SplitAxis, grower};
+use super::{DEFAULT_PANE, DockDrag, DockMsg, Docking, Limit, MIN_GROWER, MIN_PANE, MIN_SIZED, Node, Place, SplitAxis, grower};
 use crate::layout::drag::{drag_area, drag_source};
 use crate::layout::{Splitter, splitter};
 use crate::{icon_button, lift};
@@ -120,7 +120,7 @@ where
             .top(t.rect.y)
             .width(t.rect.w)
             .height(t.rect.h)
-            .rounded(Radius::Card)
+            .rounded(d.panel_radius)
             .bg(Fill::Tone(Tone::Accent, PREVIEW_FILL))
             .border(1.5, Fill::Tone(Tone::Accent, PREVIEW_EDGE))
             .pointer_events(false)
@@ -178,7 +178,7 @@ where
                     // where that pane reaches its most, and a pane saved larger snaps back to it.
                     let (j, sign) = if i < g { (i, 1.0) } else { (i + 1, -1.0) };
                     let (now, most) = (sizes.get(j).copied().filter(|s| *s > 0.0).unwrap_or(DEFAULT_PANE), limits.get(j).and_then(|l| l.along(*axis)));
-                    let handle = gap(*axis, d.locked).name("Resize").on_drag(move |by: f32| {
+                    let handle = gap(*axis, d.gap(), d.locked).name("Resize").on_drag(move |by: f32| {
                         let by = match most {
                             Some(m) if j != g => sign * ((now.min(m) + sign * by).min(m) - now),
                             _ => by,
@@ -188,7 +188,7 @@ where
                     parts.push(handle.into_element());
                 }
             }
-            (split_box(*axis).children(parts), Limit::of_split(*axis, &limits))
+            (split_box(*axis).children(parts), Limit::of_split(*axis, &limits, d.gap()))
         }
     }
 }
@@ -246,11 +246,11 @@ pub(super) fn size_pane<T: Styled>(pane: T, axis: SplitAxis, panes: &Panes, i: u
 }
 
 /// The gap between two panes of a split, which is the splitter that resizes them: narrower than a
-/// lone splitter. A locked dock draws none, and its cards close up.
-pub(super) fn gap<M: 'static>(axis: SplitAxis, locked: bool) -> Splitter<M> {
+/// lone splitter. Locking disables resizing and preserves any explicit spacing.
+pub(super) fn gap<M: 'static>(axis: SplitAxis, width: f32, locked: bool) -> Splitter<M> {
     let handle = splitter();
-    let handle = if axis == SplitAxis::Column { handle.vertical().height(GAP) } else { handle.width(GAP) };
-    if locked { handle.hidden(true) } else { handle }
+    let handle = if axis == SplitAxis::Column { handle.vertical().height(width) } else { handle.width(width) };
+    handle.hidden(width <= 0.0).disabled(locked).pointer_events(!locked)
 }
 
 /// The box a split's panes and gaps are laid in.
@@ -386,7 +386,7 @@ where
         .min_height(0.0)
         .gap(0.0)
         .padding(CARD_PADDING)
-        .rounded(Radius::Card)
+        .rounded(d.panel_radius)
         .overflow(Overflow::Hidden)
         .opacity(if lifted { LIFTED } else { 1.0 })
         .on_press_within(on(DockMsg::Used(current.clone())))
@@ -397,7 +397,7 @@ where
     // into its tile: by the name of every panel in it, so a panel that joins it or leaves it takes
     // the nearest of the places it was drawn at. A card new to the dock pops in.
     // Keyed by its panel, so a card that closes is not taken for the one beside it: it pops out.
-    let card = raised_with_surface(&shown_title, focused, card, surface).key(format!("pane-{shown_title}")).glide_as(titles.iter().map(|(_, t, _)| format!("card-{t}")));
+    let card = raised_with_radius(&shown_title, focused, card, surface, d.panel_radius).key(format!("pane-{shown_title}")).glide_as(titles.iter().map(|(_, t, _)| format!("card-{t}")));
     // While a drag is on, the card says where it is, for the drag to aim at.
     let card = match &d.drag {
         Some(_) => {
@@ -425,16 +425,21 @@ pub fn raised<M: 'static>(name: &str, focused: bool, card: Div<M>) -> Div<M> {
 
 /// A raised card with optional fills at rest and when focused.
 pub fn raised_with_surface<M: 'static>(name: &str, focused: bool, card: Div<M>, surface: Option<(Fill, Fill)>) -> Div<M> {
+    raised_with_radius(name, focused, card, surface, Radius::Card)
+}
+
+/// A raised card with a custom radius for both the surface and its content clip.
+pub fn raised_with_radius<M: 'static>(name: &str, focused: bool, card: Div<M>, surface: Option<(Fill, Fill)>, radius: Radius) -> Div<M> {
     let (rest, up) = surface.unwrap_or((Fill::Tone(Tone::Bg, FADED), Tone::Bg.into()));
     let surface = lift(focused)
         .key(format!("lift-{name}"))
         .grow(1.0)
         .min_width(0.0)
         .min_height(0.0)
-        .rounded(Radius::Card)
+        .rounded(radius)
         .surface(rest, up)
         .shadow(Shadow { blur: 30.0, y: 12.0, spread: -8.0, alpha: 0.2 })
         .ring(Tone::Accent)
-        .child(card.rounded(Radius::Card));
+        .child(card.rounded(radius));
     card_box().child(surface)
 }

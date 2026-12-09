@@ -11,7 +11,7 @@
 
 use vui_core::{Edge, Point, Rect, rect};
 
-use super::{DockDrag, DockTarget, DockTree, Docking, GAP, Limit, MIN_GROWER, MIN_PANE, Node, Place, SplitAxis, axis_of, extent, fit, grower};
+use super::{DockDrag, DockTarget, DockTree, Docking, Limit, MIN_GROWER, MIN_PANE, Node, Place, SplitAxis, axis_of, extent, fit, grower};
 
 /// How far in from the dock's edge a drop lays the panel along the whole side: a strip narrow
 /// enough that a card dragged by its header does not start in it.
@@ -81,7 +81,7 @@ pub(super) struct Aim<P> {
     mosts: Vec<(P, Limit)>,
     /// Room the dock gains on a side once the panel lands ([`DockDrag::room`]).
     room: Option<(Edge, f32)>,
-    locked: bool,
+    gap: f32,
     /// Nothing a drop here would change: one card fills the dock, or it holds only the dragged panel.
     pub still: bool,
     /// The dock holds nothing: the panel would fill it.
@@ -94,7 +94,7 @@ impl<P: Clone + PartialEq> Aim<P> {
         let mut cards = Vec::new();
         gather(&d.tree.root, None, &drag.panel, &drag.frames, &mut cards);
         let panels = d.tree.panels();
-        Aim { cards, most, panel: drag.panel.clone(), tree: d.tree.clone(), mosts, room: drag.room, locked: d.locked, still: d.zoomed().is_some() || panels == [&drag.panel], empty: panels.is_empty() }
+        Aim { cards, most, panel: drag.panel.clone(), tree: d.tree.clone(), mosts, room: drag.room, gap: d.gap(), still: d.zoomed().is_some() || panels == [&drag.panel], empty: panels.is_empty() }
     }
 
     /// What letting go at `at` would do, the dock lying at `area`, both in the window; the target's
@@ -186,10 +186,10 @@ impl<P: Clone + PartialEq> Aim<P> {
         let after = lifted.cards.iter().find(|l| card.tabs.iter().any(|t| *t != self.panel && l.tabs.contains(t))).unwrap_or(card);
         let axis = axis_of(side);
         let long = extent(after.frame, axis);
-        let half = (long - GAP) / 2.0;
+        let half = (long - self.gap) / 2.0;
         let mut size = half.min(self.most.along(axis).unwrap_or(f32::INFINITY));
         if let Some(fit) = after.fit.filter(|f| f.axis == axis && f.grows) {
-            size = size.min(room(long, fit.others));
+            size = size.min(room(long, fit.others, self.gap));
         }
         let size = size.max(MIN_PANE.min(half)).max(1.0);
         DockTarget { place: Place::Beside { target: card.shown.clone(), side, size }, rect: part(after.frame, side, size, self.most) }
@@ -202,7 +202,7 @@ impl<P: Clone + PartialEq> Aim<P> {
         let third = extent(whole, axis) * SIDE_SHARE;
         let mut size = third.min(self.most.along(axis).unwrap_or(f32::INFINITY));
         if let Some(root) = lifted.root.filter(|r| r.axis == axis) {
-            size = size.min(room(root.rest, root.others));
+            size = size.min(room(root.rest, root.others, self.gap));
         }
         let size = size.max(MIN_PANE.min(third)).max(1.0);
         DockTarget { place: Place::Edge { side, size }, rect: part(whole, side, size, self.most) }
@@ -228,7 +228,7 @@ impl<P: Clone + PartialEq> Aim<P> {
 
     /// Where `tree`'s cards lie in a dock at `whole`, in the window, by the panel each shows.
     fn frames(&self, tree: &DockTree<P>, whole: Rect) -> Vec<(Vec<P>, Rect)> {
-        fit::cards(tree, whole.size(), self.locked, &|p| self.most_of(p)).into_iter().map(|(held, r)| (held, rect(r.x + whole.x, r.y + whole.y, r.w, r.h))).collect()
+        fit::cards(tree, whole.size(), self.gap, &|p| self.most_of(p)).into_iter().map(|(held, r)| (held, rect(r.x + whole.x, r.y + whole.y, r.w, r.h))).collect()
     }
 
     /// The cards with the dragged panel lifted out of its own, in a dock at `whole`.
@@ -246,11 +246,11 @@ impl<P: Clone + PartialEq> Aim<P> {
     fn landed(&self, place: &Place<P>, whole: Rect) -> Option<Rect> {
         let mut tree = self.tree.clone();
         if tree.contains(&self.panel) {
-            if !tree.relocate(&self.panel, place) {
+            if !tree.relocate_with_gap(&self.panel, place, self.gap) {
                 return None;
             }
         } else {
-            tree.land(self.panel.clone(), place);
+            tree.land_with_gap(self.panel.clone(), place, self.gap);
         }
         self.frames(&tree, whole).into_iter().find(|(held, _)| held.first() == Some(&self.panel)).map(|(_, r)| r)
     }
@@ -264,9 +264,9 @@ fn stay<P: Clone>(card: &Card<P>) -> DockTarget<P> {
 /// The most a new pane may take beside the pane `long` points along that takes the rest of its
 /// split, the sized panes there taking `others`: what leaves that pane its minimum ([`MIN_GROWER`],
 /// or as much as the sized panes take, with the new one, if that is less).
-fn room(long: f32, others: f32) -> f32 {
-    let wide = long - GAP - MIN_GROWER;
-    if others + wide >= MIN_GROWER { wide } else { (long - GAP - others) / 2.0 }
+fn room(long: f32, others: f32, gap: f32) -> f32 {
+    let wide = long - gap - MIN_GROWER;
+    if others + wide >= MIN_GROWER { wide } else { (long - gap - others) / 2.0 }
 }
 
 /// The part of `r` a pane `size` points across on `side` takes, across no more than its most.

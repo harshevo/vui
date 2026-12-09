@@ -1,9 +1,8 @@
-//! The one colour palette every theme is made from: eleven colours, each a ramp of ten steps from 50
+//! The one colour palette every theme is made from: ramps of ten steps from 50
 //! (palest) to 900 (deepest). Paper is the canvas, Stone the surface, Slate muted text, Graphite
 //! ink, Mist a cool neutral grey, Indigo the primary colour, and Sky, Coral, Amber, Sage and Crimson
-//! say info, accent, warning, success and danger. Each colour is also a theme of its own ([`THEMES`]):
-//! six light, five dark. [`Theme::light`] is Paper and [`Theme::dark`] Graphite; nothing else in the kit should
-//! name a hex colour of its own.
+//! say info, accent, warning, success and danger. Pitch Black pairs a neutral black canvas with
+//! orange. [`THEMES`] has six light and six dark themes. [`Theme::light`] is Paper and [`Theme::dark`] Graphite.
 
 use crate::color::Color;
 use crate::theme::{Mode, Theme};
@@ -24,9 +23,11 @@ pub const CORAL: Ramp = [0xFFF4F1, 0xFFE4DE, 0xFEC9BD, 0xFFA28C, 0xEC7E65, 0xE26
 pub const AMBER: Ramp = [0xFFF5E8, 0xFFE7C7, 0xFCD090, 0xE5B46C, 0xE0A23A, 0xB27901, 0x906102, 0x6F4A03, 0x4F3402, 0x332101];
 pub const SAGE: Ramp = [0xEBFDE8, 0xDEF2DB, 0xCADFC6, 0xAEC5AB, 0x90AA8D, 0x6E8A6A, 0x5B7457, 0x445941, 0x2F3E2D, 0x1C261B];
 pub const CRIMSON: Ramp = [0xFEF4F3, 0xFFE4E1, 0xFFC8C3, 0xFFA099, 0xF17771, 0xD95450, 0xC23B3B, 0x912727, 0x661A1A, 0x420F0F];
+const PITCH: Ramp = [0xF5F5F5, 0xE6E6E6, 0xD4D4D4, 0xBBBBBB, 0x9D9D9D, 0x777777, 0x595959, 0x3A3A3A, 0x242424, 0x000000];
+const ORANGE: Ramp = [0xFFF5EB, 0xFFE6CE, 0xFFCCA0, 0xFFAE6B, 0xFF9234, 0xE87317, 0xB6530B, 0x8C3C07, 0x622903, 0x3D1802];
 
 /// The palette's colours by name, in their order.
-pub const ALL: [(&str, Ramp); 11] = [
+pub const ALL: [(&str, Ramp); 13] = [
     ("paper", PAPER),
     ("stone", STONE),
     ("slate", SLATE),
@@ -38,6 +39,8 @@ pub const ALL: [(&str, Ramp); 11] = [
     ("amber", AMBER),
     ("sage", SAGE),
     ("crimson", CRIMSON),
+    ("pitch-black", PITCH),
+    ("orange", ORANGE),
 ];
 
 /// Step `step` (50, 100 … 900) of `ramp`.
@@ -47,7 +50,7 @@ pub fn tone(ramp: Ramp, step: u16) -> Color {
 }
 
 /// One of the palette's themes: a colour's ramp tints the sheet, the canvas and the text, and the
-/// accent is the step that suits it. Six are light and five dark.
+/// accent is the step that suits it.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct PaletteTheme {
     /// What a settings file says: lower case.
@@ -65,7 +68,7 @@ const fn look(id: &'static str, name: &'static str, mode: Mode, tint: Ramp, acce
 }
 
 /// Every theme, the six light ones first. Paper is [`Theme::light`] and Graphite [`Theme::dark`].
-pub const THEMES: [PaletteTheme; 11] = [
+pub const THEMES: [PaletteTheme; 12] = [
     look("paper", "Paper", Mode::Light, PAPER, (INDIGO, 600)),
     look("stone", "Stone", Mode::Light, STONE, (CORAL, 600)),
     look("sky", "Sky", Mode::Light, SKY, (SKY, 700)),
@@ -78,6 +81,7 @@ pub const THEMES: [PaletteTheme; 11] = [
     look("indigo", "Indigo", Mode::Dark, INDIGO, (INDIGO, 300)),
     look("sage", "Sage", Mode::Dark, SAGE, (SKY, 300)),
     look("crimson", "Crimson", Mode::Dark, CRIMSON, (AMBER, 400)),
+    look("pitch-black", "Pitch Black", Mode::Dark, PITCH, (ORANGE, 400)),
 ];
 
 /// The theme `id` names.
@@ -172,9 +176,8 @@ fn snap(c: Color) -> Color {
 /// How far a card's sheet stands off the canvas, as a contrast ratio.
 const DEPTH: f32 = 1.16;
 
-/// Paper, Stone, Slate, Graphite and Mist: greys with a hint of warmth or cold.
 fn neutral(ramp: Ramp) -> bool {
-    [PAPER, STONE, SLATE, GRAPHITE, MIST].contains(&ramp)
+    [PAPER, STONE, SLATE, GRAPHITE, MIST, PITCH].contains(&ramp)
 }
 
 /// The first colour along `steps` (blending between them) that stands `depth`:1 off `from`.
@@ -228,9 +231,9 @@ mod tests {
     }
 
     #[test]
-    fn six_light_five_dark_every_one_at_aa_with_depth() {
+    fn six_light_six_dark_every_one_at_aa_with_depth() {
         assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Light).count(), 6);
-        assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Dark).count(), 5);
+        assert_eq!(THEMES.iter().filter(|t| t.mode == Mode::Dark).count(), 6);
         for (i, t) in THEMES.iter().enumerate() {
             assert_eq!(THEMES.iter().position(|o| o.id == t.id), Some(i), "{} twice", t.id);
             let th = t.theme();

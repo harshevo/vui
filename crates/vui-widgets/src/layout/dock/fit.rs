@@ -63,9 +63,9 @@ fn style_of(mut styled: impl Styled) -> Style {
 }
 
 /// Where each card of `tree` would be in a dock `area` big, relative to the dock, with the panels
-/// it holds (the one shown first). `most` is each panel's most; a `locked` dock draws no gaps.
-pub(super) fn cards<P: Clone>(tree: &DockTree<P>, area: Size, locked: bool, most: &impl Fn(&P) -> Limit) -> Vec<(Vec<P>, Rect)> {
-    let (inner, _) = dry(&tree.root, locked, most);
+/// it holds (the one shown first). `most` is each panel's most.
+pub(super) fn cards<P: Clone>(tree: &DockTree<P>, area: Size, spacing: f32, most: &impl Fn(&P) -> Limit) -> Vec<(Vec<P>, Rect)> {
+    let (inner, _) = dry(&tree.root, spacing, most);
     // As the dock draws it: the tree grows to fill a column the size of the dock.
     let inner = Dry { style: style_of(Bare(inner.style).grow(1.0).min_width(0.0).min_height(0.0)), ..inner };
     let mut root = Dry::new(style_of(card_box::<()>()), vec![inner], None);
@@ -76,7 +76,7 @@ pub(super) fn cards<P: Clone>(tree: &DockTree<P>, area: Size, locked: bool, most
 }
 
 /// The dry box for `node`, with the most of what it holds.
-fn dry<P: Clone>(node: &Node<P>, locked: bool, most: &impl Fn(&P) -> Limit) -> (Dry<P>, Limit) {
+fn dry<P: Clone>(node: &Node<P>, spacing: f32, most: &impl Fn(&P) -> Limit) -> (Dry<P>, Limit) {
     match node {
         Node::Stack { tabs, active } => {
             let limit = Limit::of_stack(&tabs.iter().map(most).collect::<Vec<_>>());
@@ -88,7 +88,7 @@ fn dry<P: Clone>(node: &Node<P>, locked: bool, most: &impl Fn(&P) -> Limit) -> (
             (Dry::new(style_of(card_box::<()>()), Vec::new(), Some(held)), limit)
         }
         Node::Split { axis, sizes, children } => {
-            let drawn: Vec<(Dry<P>, Limit)> = children.iter().map(|c| dry(c, locked, most)).collect();
+            let drawn: Vec<(Dry<P>, Limit)> = children.iter().map(|c| dry(c, spacing, most)).collect();
             let limits: Vec<Limit> = drawn.iter().map(|(_, l)| *l).collect();
             let panes = panes(*axis, sizes, &limits);
             let last = drawn.len().saturating_sub(1);
@@ -97,10 +97,10 @@ fn dry<P: Clone>(node: &Node<P>, locked: bool, most: &impl Fn(&P) -> Limit) -> (
                 let style = style_of(size_pane(Bare(pane.style), *axis, &panes, i, limit));
                 parts.push(Dry { style, ..pane });
                 if i < last {
-                    parts.push(Dry::new(style_of(gap::<()>(*axis, locked)), Vec::new(), None));
+                    parts.push(Dry::new(style_of(gap::<()>(*axis, spacing, false)), Vec::new(), None));
                 }
             }
-            (Dry::new(style_of(split_box::<()>(*axis)), parts, None), Limit::of_split(*axis, &limits))
+            (Dry::new(style_of(split_box::<()>(*axis)), parts, None), Limit::of_split(*axis, &limits, spacing))
         }
     }
 }

@@ -260,6 +260,10 @@ impl<P: Clone + PartialEq> DockTree<P> {
     /// side of one, or along a whole side of the dock. A card that is gone puts it along the right
     /// side; into an empty tree it goes alone, whatever the place; [`Place::Stay`] leaves it out.
     pub fn land(&mut self, p: P, place: &Place<P>) {
+        self.land_with_gap(p, place, GAP);
+    }
+
+    pub(super) fn land_with_gap(&mut self, p: P, place: &Place<P>, gap: f32) {
         if matches!(place, Place::Stay) {
             return;
         }
@@ -277,7 +281,7 @@ impl<P: Clone + PartialEq> DockTree<P> {
                 }
                 None => self.along(p, Edge::Right, NEW_PANE),
             },
-            Place::Beside { target, side, size } => self.beside(p, target, *side, size.max(1.0)),
+            Place::Beside { target, side, size } => self.beside(p, target, *side, size.max(1.0), gap),
             Place::Edge { side, size } => self.along(p, *side, size.max(1.0)),
             Place::Stay => {}
         }
@@ -289,6 +293,10 @@ impl<P: Clone + PartialEq> DockTree<P> {
     /// is where it already is ([`Place::Stay`], or joining its own card), or it would split a card
     /// it is alone in.
     pub fn relocate(&mut self, p: &P, place: &Place<P>) -> bool {
+        self.relocate_with_gap(p, place, GAP)
+    }
+
+    pub(super) fn relocate_with_gap(&mut self, p: &P, place: &Place<P>, gap: f32) -> bool {
         let Some(path) = self.path_of(p) else { return false };
         let Node::Stack { tabs, .. } = self.root.at(&path) else { return false };
         let place = match place {
@@ -302,7 +310,7 @@ impl<P: Clone + PartialEq> DockTree<P> {
             place => place.clone(),
         };
         self.close(p);
-        self.land(p.clone(), &place);
+        self.land_with_gap(p.clone(), &place, gap);
         true
     }
 
@@ -310,7 +318,7 @@ impl<P: Clone + PartialEq> DockTree<P> {
     /// that way it becomes a sibling, and a sized stack gives up the room and the gap, so what is
     /// around stays where it was; otherwise the stack becomes a split of the two, the new pane
     /// sized and the old one taking the rest.
-    fn beside(&mut self, p: P, target: &P, side: Edge, size: f32) {
+    fn beside(&mut self, p: P, target: &P, side: Edge, size: f32, gap: f32) {
         let Some(path) = self.path_of(target) else { return self.along(p, side, size) };
         let new = Node::stack(vec![p]);
         if let Some((&i, parent)) = path.split_last()
@@ -321,7 +329,7 @@ impl<P: Clone + PartialEq> DockTree<P> {
             sizes.resize(children.len(), DEFAULT_PANE);
             sizes[g] = 0.0;
             if i != g {
-                sizes[i] = (sizes[i] - size - GAP).max(MIN_PANE);
+                sizes[i] = (sizes[i] - size - gap).max(MIN_PANE);
             }
             let at = if leads(side) { i } else { i + 1 };
             children.insert(at, new);
