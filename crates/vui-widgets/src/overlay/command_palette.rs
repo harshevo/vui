@@ -21,6 +21,8 @@ pub struct Command {
     pub icon: Option<Icon>,
     /// More words it is found by, which are not shown: "settings" for "Preferences".
     pub keywords: String,
+    /// A query action shown after matching commands, such as searching elsewhere.
+    pub fallback: bool,
 }
 
 /// A command titled `title`: `command("New file").group("File").shortcut("⌘N").icon(icon_set::FILE)`.
@@ -49,6 +51,11 @@ impl Command {
         self
     }
 
+    pub fn fallback(mut self) -> Self {
+        self.fallback = true;
+        self
+    }
+
     fn haystack(&self) -> String {
         if self.keywords.is_empty() { self.title.clone() } else { format!("{} {}", self.title, self.keywords) }
     }
@@ -67,7 +74,9 @@ fn matches(query: &str, commands: &[Command]) -> Vec<usize> {
         return groups.iter().flat_map(|g| (0..commands.len()).filter(move |&i| commands[i].group.as_deref() == *g)).collect();
     }
     let hay: Vec<String> = commands.iter().map(Command::haystack).collect();
-    fuzzy_filter(query, hay.iter().map(String::as_str))
+    let mut found = fuzzy_filter(query, hay.iter().map(String::as_str));
+    found.sort_by_key(|&i| commands[i].fallback);
+    found
 }
 
 /// Every command in `commands`, in a card near the top of the window over a dimmed page, while
@@ -95,7 +104,9 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
     let typed = on.clone();
     let steering: Vec<(usize, String)> = found.iter().map(|&i| (i, commands[i].title.clone())).collect();
     let field = search_field(state.query.clone())
+        .key("vui-command-search")
         .pass_keys()
+        .name("Search commands")
         .placeholder("Type a command")
         .autofocus()
         .large()
@@ -112,7 +123,8 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
             }
             last_group = Some(c.group.as_deref());
         }
-        let mut item = menu_item(c.title.clone()).on_click(on(PickerEvent::Pick(i, c.title.clone())));
+        let mut item = menu_item(c.title.clone()).key(format!("vui-command-{i}"))
+            .reveal_on_show(n == active).on_click(on(PickerEvent::Pick(i, c.title.clone())));
         item = item.icon(c.icon.unwrap_or(set::CHEVRON_RIGHT));
         if let Some(keys) = &c.shortcut {
             item = item.detail(keys.clone());
@@ -140,7 +152,7 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
         .children((
             div().padding(8.0).child(field.fill_width()),
             div().height(1.0).bg(Tone::Line),
-            column().padding(6.0).max_height(360.0).overflow(Overflow::Scroll).role(Role::List).children(rows),
+            column().padding(8.0).max_height(360.0).overflow(Overflow::Scroll).show_scrollbar().role(Role::List).children(rows),
         ));
     div()
         .key("vui-command-palette")
@@ -170,5 +182,12 @@ mod tests {
     fn keywords_find_commands_without_showing() {
         let commands = [command("Preferences").keywords("settings options"), command("Quit")];
         assert_eq!(matches("settings", &commands), vec![0]);
+    }
+
+    #[test]
+    fn a_query_action_never_outranks_an_available_command() {
+        let commands = [command("Show Order flow"), command("Ask the AI: Order flow").keywords("Order flow").fallback()];
+        assert_eq!(matches("Order flow", &commands), vec![0, 1]);
+        assert_eq!(matches("Ask the AI", &commands), vec![1]);
     }
 }

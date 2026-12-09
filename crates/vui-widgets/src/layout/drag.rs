@@ -108,6 +108,10 @@ impl<M: 'static> Widget<M> for DragSourceWidget<M> {
                 }
                 true
             }
+            WidgetEvent::PointerCancelled => {
+                *state = DragSourceState::default();
+                true
+            }
             _ => false,
         }
     }

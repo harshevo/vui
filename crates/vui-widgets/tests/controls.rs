@@ -4,8 +4,20 @@
 use vui_core::{Color, Command, NamedKey, Point, Quad, Scene, Theme, Tone, pt};
 use vui_icons::set;
 use vui_runtime::testing::{TestUi, at, quads, texts};
-use vui_runtime::{AccessAction, AccessActionKind, AccessNode, Align, App, Builder, Cx, IntoElement, Parent, Role, Styled, column, row};
-use vui_widgets::{CheckState, button, checkbox, icon_button, radio_group, toggle};
+use vui_runtime::{AccessAction, AccessActionKind, AccessNode, Align, App, Builder, Cx, IntoElement, Parent, Role, Styled, column, label, row};
+use vui_widgets::{CheckState, action_row, button, checkbox, icon_button, radio_group, toggle};
+
+#[test]
+fn a_flat_action_row_activates_with_keyboard_and_pointer() {
+    let mut t = TestUi::new(250.0, 100.0);
+    t.view(column().child(action_row("Open details", Msg::More).key("details").child(label("Details"))));
+    let tree = t.ui.access_tree();
+    let details = tree.find("Open details").unwrap();
+    assert_eq!(details.role, Role::Button);
+    assert!(details.focusable);
+    t.tab().key(NamedKey::Enter).click_key("details");
+    assert_eq!(t.messages(), [Msg::More, Msg::More]);
+}
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 enum Pick {

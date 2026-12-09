@@ -19,15 +19,25 @@ pub(crate) fn lay_out_fixed<M: 'static>(node: &mut Node<M>, env: &mut Env, windo
     }
 }
 
-/// The showing elements marked `autofocus` (true) or `trap_focus` (false), in tree order.
-pub(crate) fn find_flagged<M: 'static>(node: &Node<M>, out: &mut Vec<(NodeId, bool)>) {
-    if node.gone() {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Arrival {
+    Focus,
+    Trap,
+    Reveal,
+}
+
+/// The showing elements that request attention on arrival, in tree order.
+pub(crate) fn find_flagged<M: 'static>(node: &Node<M>, out: &mut Vec<(NodeId, Arrival)>) {
+    if node.gone() || node.input.inert {
         return;
     }
     if node.input.autofocus {
-        out.push((node.id, true));
+        out.push((node.id, Arrival::Focus));
     } else if node.input.trap_focus {
-        out.push((node.id, false));
+        out.push((node.id, Arrival::Trap));
+    }
+    if node.input.reveal_on_show {
+        out.push((node.id, Arrival::Reveal));
     }
     for child in &node.children {
         find_flagged(child, out);
@@ -38,8 +48,11 @@ pub(crate) fn find_flagged<M: 'static>(node: &Node<M>, out: &mut Vec<(NodeId, bo
 /// are drawn: the last is on top.
 pub(crate) fn dismissible<M: 'static>(root: &Node<M>) -> Vec<Vec<usize>> {
     fn walk<M: 'static>(node: &Node<M>, depth: usize, path: &mut Vec<usize>, out: &mut Vec<(usize, Vec<usize>)>) {
+        if node.input.inert {
+            return;
+        }
         for (i, child) in node.children.iter().enumerate() {
-            if child.gone() {
+            if child.gone() || child.input.inert {
                 continue;
             }
             path.push(i);
@@ -60,8 +73,11 @@ pub(crate) fn dismissible<M: 'static>(root: &Node<M>) -> Vec<Vec<usize>> {
 /// The innermost focus trap that shows, if any: Tab stays inside it.
 pub(crate) fn focus_trap<M: 'static>(root: &Node<M>) -> Option<Vec<usize>> {
     fn walk<M: 'static>(node: &Node<M>, path: &mut Vec<usize>, best: &mut Option<Vec<usize>>) {
+        if node.input.inert {
+            return;
+        }
         for (i, child) in node.children.iter().enumerate() {
-            if child.gone() {
+            if child.gone() || child.input.inert {
                 continue;
             }
             path.push(i);
@@ -81,8 +97,11 @@ pub(crate) fn focus_trap<M: 'static>(root: &Node<M>) -> Option<Vec<usize>> {
 pub(crate) fn hit<M: 'static>(root: &Node<M>, p: Point) -> Option<Vec<usize>> {
     /// Paths to the floating elements, each with how many floats it is inside of.
     fn floats<M: 'static>(node: &Node<M>, depth: usize, path: &mut Vec<usize>, out: &mut Vec<(usize, Vec<usize>)>) {
+        if node.input.inert {
+            return;
+        }
         for (i, child) in node.children.iter().enumerate() {
-            if child.gone() {
+            if child.gone() || child.input.inert {
                 continue;
             }
             path.push(i);
@@ -94,7 +113,7 @@ pub(crate) fn hit<M: 'static>(root: &Node<M>, p: Point) -> Option<Vec<usize>> {
         }
     }
     fn walk<M: 'static>(node: &Node<M>, p: Point, path: &mut Vec<usize>) -> bool {
-        if node.gone() || node.clip.is_some_and(|c| !c.contains(p)) {
+        if node.gone() || node.input.inert || node.clip.is_some_and(|c| !c.contains(p)) {
             return false;
         }
         if node.eff.overflow != Overflow::Visible && !node.rect.contains(p) {
@@ -147,7 +166,7 @@ pub(crate) fn collect_stops<M: 'static>(root: &Node<M>) -> Vec<Stop> {
     }
     /// `group` is the nearest group above `node` and the item it last had focus on.
     fn walk<M: 'static>(node: &Node<M>, group: Option<(NodeId, Option<NodeId>)>, w: &mut Walk) {
-        if node.gone() || node.input.disabled {
+        if node.gone() || node.input.disabled || node.input.inert {
             return;
         }
         if node.focus_mode() != Focus::Never {
@@ -193,7 +212,7 @@ pub(crate) fn collect_stops<M: 'static>(root: &Node<M>) -> Vec<Stop> {
 /// inside a group of their own.
 pub(crate) fn group_items<M: 'static>(group: &Node<M>) -> Vec<NodeId> {
     fn walk<M: 'static>(node: &Node<M>, out: &mut Vec<NodeId>) {
-        if node.gone() || node.input.disabled {
+        if node.gone() || node.input.disabled || node.input.inert {
             return;
         }
         if node.focus_mode() != Focus::Never {

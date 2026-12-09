@@ -75,6 +75,43 @@ fn an_empty_ui_is_just_the_window() {
 }
 
 #[test]
+fn an_inert_subtree_stays_in_place_and_releases_input() {
+    use vui_runtime::Focus;
+
+    let mut t = ui(300.0, 200.0);
+    let view = |covered| {
+        column().children((
+            row().inert(covered).child(
+                div().key("background").name("Background action").role(Role::Button)
+                    .width(80.0).height(28.0).focus_mode(Focus::Keyboard).on_click(Msg::Click("background")),
+            ),
+            div().key("foreground").name("Foreground action").role(Role::Button)
+                .width(80.0).height(28.0).focus_mode(Focus::Keyboard).on_click(Msg::Click("foreground")),
+        ))
+    };
+    t.view(view(false));
+    let before = t.rect("background");
+    let background = tree_of(&mut t).find("Background action").unwrap().id;
+    assert!(t.ui.focus_key("background"));
+    let point = pt(before.x + 4.0, before.y + 4.0);
+    t.press(point);
+
+    t.view(view(true));
+    t.release(point).click(point);
+    t.ui.do_action(background, AccessAction::Click);
+    assert!(t.messages().is_empty());
+    assert_eq!(t.rect("background"), before);
+    assert!(!t.ui.focus_key("background"));
+    assert_eq!(t.ui.focused_key(), None);
+    assert!(tree_of(&mut t).find("Background action").is_none());
+    t.tab();
+    assert_eq!(t.ui.focused_key(), Some("foreground".into()));
+
+    t.view(view(false)).click(point);
+    assert_eq!(t.messages(), [Msg::Click("background")]);
+}
+
+#[test]
 fn boxes_that_only_do_layout_are_looked_through() {
     let mut t = ui(300.0, 200.0);
     t.view(column().child(row().child(column().child(label("Deep")))));

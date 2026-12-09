@@ -461,7 +461,7 @@ impl<M: 'static> Widget<M> for GridWidget<M> {
                     Hit::None => false,
                 }
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) => {
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled => {
                 if state.resizing.take().is_some() {
                     cx.release_pointer();
                     cx.request_paint();

@@ -180,6 +180,7 @@ impl<M: 'static> Widget<M> for SlotWidget<M> {
                 }
                 true
             }
+            WidgetEvent::PointerCancelled => state.drag.take().is_some(),
             WidgetEvent::Input(Event::Key(key)) if key.pressed => match key.key {
                 Key::Named(NamedKey::ArrowUp) => {
                     self.pick(cx, state, -1, false);

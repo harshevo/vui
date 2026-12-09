@@ -17,14 +17,15 @@ impl<M: 'static> Ui<M> {
         let Some(root) = self.root.as_ref() else { return };
         let mut showing = Vec::new();
         find_flagged(root, &mut showing);
-        let before = std::mem::replace(&mut self.flagged, showing.iter().map(|(id, _)| *id).collect());
-        let arrived = showing.into_iter().filter(|(id, _)| !before.contains(id));
+        let before = std::mem::replace(&mut self.flagged, showing.iter().copied().collect());
+        let arrived = showing.into_iter().filter(|flag| !before.contains(flag));
         let (mut auto, mut trap) = (None, None);
-        for (id, autofocus) in arrived {
-            if autofocus {
-                auto = auto.or(Some(id));
-            } else {
-                trap = Some(id);
+        let mut reveal = Vec::new();
+        for (id, flag) in arrived {
+            match flag {
+                Arrival::Focus => auto = auto.or(Some(id)),
+                Arrival::Trap => trap = Some(id),
+                Arrival::Reveal => reveal.push(id),
             }
         }
         // Autofocus on a container lands on the first thing inside it that takes focus.
@@ -40,11 +41,20 @@ impl<M: 'static> Ui<M> {
             }
             collect_stops(node).first().map(|s| s.entry)
         });
-        if let Some(id) = target {
+        if target.is_some() || !reveal.is_empty() {
             self.sync();
             let keyboard = self.core.keyboard;
             if let Some(root) = self.root.as_mut() {
-                Run { root, core: &mut self.core }.set_focus(Some(id), keyboard);
+                let mut run = Run { root, core: &mut self.core };
+                if let Some(id) = target {
+                    run.set_focus(Some(id), keyboard);
+                }
+                for id in reveal {
+                    if let Some(path) = path_of(run.root, id) {
+                        let rect = node_at(run.root, &path).rect;
+                        run.reveal_now(&path, rect);
+                    }
+                }
             }
         }
     }
@@ -88,34 +98,55 @@ impl<M: 'static> Ui<M> {
     pub(crate) fn forget_missing(&mut self) {
         let core = &mut self.core;
         let Some(root) = self.root.as_ref() else { return };
-        let mut live = HashSet::new();
-        collect_ids(root, &mut live);
-        if core.focus.is_some_and(|f| !live.contains(&f)) {
+        let mut live = HashMap::new();
+        collect_ids(root, false, &mut live);
+        if core.focus.is_some_and(|f| !live.contains_key(&f)) {
             core.focus = None;
             core.focus_visible = false;
             core.out.effects.push(Effect::ImeArea(None));
         }
-        core.hover.retain(|id| live.contains(id));
-        if core.press.as_ref().is_some_and(|p| !live.contains(&p.id)) {
+        core.hover.retain(|id| live.contains_key(id));
+        if core.press.as_ref().is_some_and(|p| !live.contains_key(&p.id)) {
             core.press = None;
         }
-        if core.bar_drag.as_ref().is_some_and(|d| !live.contains(&d.id)) {
+        if core.bar_drag.as_ref().is_some_and(|d| live.get(&d.id) != Some(&false)) {
             core.bar_drag = None;
         }
-        if core.drop_target.is_some_and(|d| !live.contains(&d)) {
+        if core.drop_target.is_some_and(|d| !live.contains_key(&d)) {
             core.drop_target = None;
+        }
+        let blur = core.focus.is_some_and(|id| live.get(&id) == Some(&true));
+        let press = core.press.as_ref().filter(|p| live.get(&p.id) == Some(&true))
+            .and_then(|p| path_of(root, p.id).map(|path| (path, p.widget)));
+        let hover_changed = core.hover.last().is_some_and(|id| live.get(id) == Some(&true));
+        let Some(root) = self.root.as_mut() else { return };
+        let mut run = Run { root, core };
+        if let Some((path, widget)) = press {
+            run.core.press = None;
+            node_at_mut(run.root, &path).anim.press.set_target(0.0);
+            run.core.animating = true;
+            if widget {
+                run.call(&path, &WidgetEvent::PointerCancelled);
+            }
+        }
+        if blur {
+            run.set_focus(None, false);
+        }
+        if hover_changed {
+            run.update_hover(run.core.pointer);
         }
     }
 }
 
-/// The ids of the nodes in the view: not ones fading out after the view dropped them.
-pub(crate) fn collect_ids<M: 'static>(node: &Node<M>, out: &mut HashSet<NodeId>) {
+/// The live ids and whether they belong to an inert subtree.
+fn collect_ids<M: 'static>(node: &Node<M>, inert: bool, out: &mut HashMap<NodeId, bool>) {
     if node.leaving {
         return;
     }
-    out.insert(node.id);
+    let inert = inert || node.input.inert;
+    out.insert(node.id, inert);
     for child in &node.children {
-        collect_ids(child, out);
+        collect_ids(child, inert, out);
     }
 }
 

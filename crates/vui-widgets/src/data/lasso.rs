@@ -109,6 +109,15 @@ impl<M: 'static> Widget<M> for LassoWidget<M> {
                 cx.request_paint();
                 true
             }
+            WidgetEvent::PointerCancelled if state.drawing => {
+                state.drawing = false;
+                state.points.clear();
+                if let Some(cancel) = &self.on_cancel {
+                    cx.emit(cancel());
+                }
+                cx.request_paint();
+                true
+            }
             _ => false,
         }
     }

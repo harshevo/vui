@@ -109,6 +109,8 @@ pub enum WidgetEvent<'a> {
     Input(&'a Event),
     /// The pointer entered or left it.
     HoverChanged(bool),
+    /// The active pointer gesture lost its capture because the widget became inert.
+    PointerCancelled,
     /// Something another element is dragging (see [`EventCx::start_drag`]) is over it: where the
     /// pointer is, in window coordinates. Sent on every move of the drag, and again after each new
     /// view or layout (a drop target appearing under a still pointer, or drawn with new data), from

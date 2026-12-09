@@ -186,6 +186,20 @@ fn hold_fires_only_after_the_hold_and_not_on_an_early_release() {
 }
 
 #[test]
+fn covering_a_pressed_hold_button_cancels_the_action() {
+    let mut ui = TestUi::new(200.0, 100.0);
+    let view = |covered| column().inert(covered).child(hold_button("Confirm", Msg::Kill).key("hold"));
+    ui.view(view(false));
+    let button = ui.center("hold");
+    ui.press(button).advance(0.2).view(view(true));
+    ui.advance(0.2).release(button).view(view(false));
+    for _ in 0..45 {
+        ui.advance(1.0 / 60.0);
+    }
+    assert!(ui.messages().is_empty());
+}
+
+#[test]
 fn sliding_off_a_held_button_cancels_it() {
     let mut ui = lab();
     let c = ui.center("kill");

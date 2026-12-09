@@ -158,7 +158,7 @@ impl<M: 'static> Widget<M> for HoldWidget<M> {
                 }
                 true
             }
-            WidgetEvent::FocusChanged { focused: false, .. } => {
+            WidgetEvent::PointerCancelled | WidgetEvent::FocusChanged { focused: false, .. } => {
                 state.holding = false;
                 cx.request_frame();
                 false

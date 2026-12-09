@@ -75,12 +75,13 @@ impl App for Form {
         let body = match self.show {
             "city" => div().key("city").width(240.0).child(combobox(&self.city, &cities, Msg::City)).into_element(),
             "tags" => tag_input(&self.tags, &self.draft, Msg::Tags).key("tags").width(300.0).into_element(),
-            "palette" => command_palette(
-                &self.palette,
-                &[command("New file").group("File"), command("Toggle dark mode").group("View"), command("Quit")],
-                Msg::Palette,
-            )
-            .into_element(),
+            "palette" | "palette-long" => {
+                let mut commands = vec![command("New file").group("File"), command("Toggle dark mode").group("View"), command("Quit")];
+                if self.show == "palette-long" {
+                    commands.extend((0..30).map(|i| command(format!("Command {i:02}"))));
+                }
+                command_palette(&self.palette, &commands, Msg::Palette).into_element()
+            }
             "calendar" => calendar(self.month.unwrap_or(nov)).selected(self.day).on_pick(Msg::Day).on_month(Msg::Month).into_element(),
             "due" => div().key("due").child(date_picker(self.due, &self.due_picker, Msg::Due)).into_element(),
             "color" => color_picker(self.color.unwrap_or(Color::hex(0x808080)), Msg::Color).into_element(),
@@ -143,6 +144,24 @@ fn the_command_palette_runs_what_was_typed() {
     t.type_text("dark").key(NamedKey::Enter);
     assert_eq!(t.app::<Form>().ran, Some(1));
     assert!(!t.app::<Form>().palette.open);
+}
+
+#[test]
+fn the_command_palette_reveals_keyboard_selection_without_leaving_the_field() {
+    use vui_runtime::Role;
+
+    let mut t = form("palette-long");
+    t.ui.send(Msg::Palette(PickerEvent::Open(true)));
+    t.key(NamedKey::ArrowUp);
+    let list = t.ui.access_tree().with_role(Role::List)[0].bounds;
+    let selected = t.rect("vui-command-32");
+    assert!(selected.y >= list.y && selected.bottom() <= list.bottom());
+    assert_eq!(t.ui.focused_key(), Some("vui-command-search".into()));
+
+    t.key(NamedKey::ArrowDown);
+    assert!(t.rect("vui-command-0").y >= list.y);
+    t.type_text("dark").key(NamedKey::Enter);
+    assert_eq!(t.app::<Form>().ran, Some(1));
 }
 
 #[test]

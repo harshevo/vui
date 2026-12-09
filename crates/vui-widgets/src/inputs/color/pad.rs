@@ -113,7 +113,7 @@ impl<M: 'static> Widget<M> for PadWidget<M> {
                 self.at(cx, *pos);
                 true
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) if state.dragging => {
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled if state.dragging => {
                 state.dragging = false;
                 cx.release_pointer();
                 true

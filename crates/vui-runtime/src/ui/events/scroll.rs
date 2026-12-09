@@ -41,7 +41,15 @@ impl<M: 'static> Run<'_, M> {
     }
 
     /// Scrolls the containers around the node at `path` until `target` (window coordinates) is in view.
-    pub fn reveal(&mut self, path: &[usize], mut target: Rect) {
+    pub fn reveal(&mut self, path: &[usize], target: Rect) {
+        self.reveal_scroll(path, target, false);
+    }
+
+    pub(crate) fn reveal_now(&mut self, path: &[usize], target: Rect) {
+        self.reveal_scroll(path, target, true);
+    }
+
+    fn reveal_scroll(&mut self, path: &[usize], mut target: Rect, immediate: bool) {
         const MARGIN: f32 = 8.0;
         for k in (0..=path.len()).rev() {
             let node = node_at_mut(self.root, &path[..k]);
@@ -65,11 +73,17 @@ impl<M: 'static> Run<'_, M> {
             let dx = shift(target.x, target.right(), view.x, view.right(), margin_x);
             let dy = shift(target.y, target.bottom(), view.y, view.bottom(), margin_y);
             let to = vec2((current.x + dx).clamp(0.0, max.x), (current.y + dy).clamp(0.0, max.y));
-            if to.x != current.x {
-                node.scroll.x.set_target(to.x);
-            }
-            if to.y != current.y {
-                node.scroll.y.set_target(to.y);
+            if immediate {
+                node.scroll.x.snap_to(to.x);
+                node.scroll.y.snap_to(to.y);
+                self.core.arrange_dirty = true;
+            } else {
+                if to.x != current.x {
+                    node.scroll.x.set_target(to.x);
+                }
+                if to.y != current.y {
+                    node.scroll.y.set_target(to.y);
+                }
             }
             node.scroll.poke();
             target.x -= to.x - current.x;

@@ -167,6 +167,7 @@ impl<M: 'static> Widget<M> for TextFieldWidget<M> {
                 false
             }
             WidgetEvent::Action(action) => self.action(state, cx, action),
+            WidgetEvent::PointerCancelled => state.drag.take().is_some(),
             WidgetEvent::Input(input) => match input {
                 Event::PointerDown { pos, button: PointerButton::Primary, mods, click_count } => {
                     self.pointer_down(state, cx, *pos, *mods, *click_count)

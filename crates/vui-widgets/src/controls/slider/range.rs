@@ -136,7 +136,7 @@ impl<M: 'static> Widget<M> for RangeSliderWidget<M> {
                 }
                 true
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) => state.grab.take().is_some(),
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled => state.grab.take().is_some(),
             WidgetEvent::FocusChanged { focused: true, by: FocusBy::Tab, .. } => {
                 state.active = if cx.mods.shift { Thumb::High } else { Thumb::Low };
                 cx.request_paint();

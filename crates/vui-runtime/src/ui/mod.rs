@@ -150,7 +150,7 @@ pub struct Ui<M: 'static> {
     inbox: Receiver<M>,
     /// The `autofocus` and `trap_focus` elements showing after the last view: focus moves only
     /// into ones that were not.
-    flagged: HashSet<NodeId>,
+    flagged: HashSet<(NodeId, Arrival)>,
     /// Messages waiting for their time (`Cx::after`), as (UI time due, message), in the order set.
     timers: Vec<(f32, M)>,
     /// Dialogs waiting for answers, the app's menus and their actions.

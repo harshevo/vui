@@ -465,6 +465,13 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Immediately reveals the element in enclosing scroll views when this flag becomes true.
+    /// Keyboard focus stays where it is.
+    fn reveal_on_show(mut self, on: bool) -> Self {
+        self.base_mut().input.reveal_on_show = on;
+        self
+    }
+
     /// Keeps Tab going round the focusable elements inside this one while it shows, and moves focus
     /// into it when it appears: a dialog.
     fn trap_focus(mut self) -> Self {
@@ -505,6 +512,12 @@ pub trait Builder<M: 'static>: Styled {
     /// Dims the element and stops it, and everything inside it, from taking part in input.
     fn disabled(mut self, disabled: bool) -> Self {
         self.base_mut().input.disabled = disabled;
+        self
+    }
+
+    /// Leaves this subtree painted while excluding it from input and accessibility.
+    fn inert(mut self, inert: bool) -> Self {
+        self.base_mut().input.inert = inert;
         self
     }
 

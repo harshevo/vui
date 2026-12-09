@@ -199,7 +199,7 @@ impl<M: 'static> Widget<M> for ChartWidget<M> {
                 cx.request_paint();
                 true
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) => state.drag.take().is_some(),
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled => state.drag.take().is_some(),
             WidgetEvent::HoverChanged(false) | WidgetEvent::Input(Event::PointerLeft) => {
                 state.pointer = None;
                 self.tell(cx, state, None);

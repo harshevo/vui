@@ -273,6 +273,14 @@ impl<M: 'static> Widget<M> for GraphWidget<M> {
                 cx.request_paint();
                 true
             }
+            WidgetEvent::PointerCancelled => {
+                if let Some(Drag::Node { index, moved: true, .. }) = state.drag.take() {
+                    state.layout.release(index);
+                    state.layout.keep_warm(0.0);
+                }
+                cx.request_frame();
+                true
+            }
             WidgetEvent::Input(Event::PointerUp { .. }) => {
                 let Some(drag) = state.drag.take() else {
                     return false;

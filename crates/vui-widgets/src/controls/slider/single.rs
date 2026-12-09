@@ -87,7 +87,7 @@ impl<M: 'static> Widget<M> for SliderWidget<M> {
                 self.send(cx, self.track.value_at(cx.content, *pos, state.grab.unwrap_or(0.0)));
                 true
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) => state.grab.take().is_some(),
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled => state.grab.take().is_some(),
             WidgetEvent::Input(Event::Key(key)) => match self.track.key(self.value, key) {
                 Some(to) => {
                     self.send(cx, to);

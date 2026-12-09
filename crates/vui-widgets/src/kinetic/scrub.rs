@@ -276,6 +276,7 @@ impl<M: 'static> Widget<M> for ScrubWidget<M> {
                 }
                 true
             }
+            WidgetEvent::PointerCancelled => state.drag.take().is_some(),
             WidgetEvent::Input(Event::Key(key)) if key.pressed => {
                 if state.edit.is_some() {
                     return self.typing(state, cx, key);

@@ -110,7 +110,7 @@ impl<M: 'static> Widget<M> for SplitterWidget<M> {
                 self.send(cx, at - grab);
                 true
             }
-            WidgetEvent::Input(Event::PointerUp { .. }) if state.grab.is_some() => {
+            WidgetEvent::Input(Event::PointerUp { .. }) | WidgetEvent::PointerCancelled if state.grab.is_some() => {
                 state.grab = None;
                 cx.release_pointer();
                 cx.request_paint();
