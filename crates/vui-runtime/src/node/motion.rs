@@ -29,18 +29,19 @@ impl<M: 'static> Node<M> {
     pub fn tick(&mut self, dt: f32, ts: &mut TickState) -> bool {
         let mut layout = false;
 
-        advance(&mut self.anim.hover, dt, ts);
-        advance(&mut self.anim.press, dt, ts);
-        advance(&mut self.anim.focus, dt, ts);
-        advance(&mut self.anim.drop, dt, ts);
-        advance(&mut self.anim.opacity, dt, ts);
+        // Fades keep running under Reduce Motion: they move nothing, and a cut is harsher than a fade.
+        fade(&mut self.anim.hover, dt, ts);
+        fade(&mut self.anim.press, dt, ts);
+        fade(&mut self.anim.focus, dt, ts);
+        fade(&mut self.anim.drop, dt, ts);
+        fade(&mut self.anim.opacity, dt, ts);
         if let Some(l) = self.anim.liquid.as_mut() {
             let g = &ts.env.theme.glass;
             let (motion, base, pointer) = (g.motion.clamp(0.0, 1.0), g.light, ts.pointer);
             l.tick(self.rect, dt, motion, base, pointer, ts);
         }
         if let Some(fill) = self.anim.fill.as_mut() {
-            advance(&mut fill.t, dt, ts);
+            fade(&mut fill.t, dt, ts);
             if fill.t.is_settled() {
                 self.anim.fill = None;
             }
@@ -253,7 +254,22 @@ impl<M: 'static> Node<M> {
     }
 }
 
-/// Steps a spring. Returns true if its value changed.
+/// Steps a spring of opacity or colour, which only fades: it runs under Reduce Motion too, so an
+/// element that would have moved in still fades in. Returns true if its value changed.
+pub(crate) fn fade(spring: &mut SpringValue, dt: f32, ts: &mut TickState) -> bool {
+    let before = spring.value();
+    if spring.step(dt) {
+        ts.moving = true;
+    }
+    let changed = spring.value() != before;
+    if changed {
+        ts.paint = true;
+    }
+    changed
+}
+
+/// Steps a spring of place, size or shape; under Reduce Motion it jumps to its end. Returns true if
+/// its value changed.
 pub(crate) fn advance(spring: &mut SpringValue, dt: f32, ts: &mut TickState) -> bool {
     let before = spring.value();
     if ts.env.prefs.reduce_motion {

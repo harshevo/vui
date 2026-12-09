@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use vui_core::{Color, Tone, pt};
+use vui_core::{Color, Edge, Tone, pt};
 use vui_runtime::testing::{TestUi, quads};
 use vui_runtime::{Align, Builder, Parent, Styled, column, div, row};
 
@@ -401,6 +401,20 @@ fn an_element_appearing_beside_comes_in_from_the_left() {
     assert!(x > start && x < rest + 1.0, "moving across: {x}");
     t.settle();
     assert_eq!(t.rect("flyout").x, rest);
+}
+
+#[test]
+fn an_element_appearing_from_the_top_comes_down_into_place() {
+    let mut t = ui(200.0, 100.0);
+    t.view(column().padding(10.0).child(div().key("menu").height(40.0).bg(Tone::Accent).appear_from(Edge::Top)));
+    let rest = 10.0;
+    let start = t.rect("menu").y;
+    assert!(start < rest, "starts above its place, nearer what opened it: {start}");
+    t.advance(0.05);
+    let y = t.rect("menu").y;
+    assert!(y > start && y < rest + 1.0, "coming down: {y}");
+    t.settle();
+    assert_eq!(t.rect("menu").y, rest);
 }
 
 #[test]

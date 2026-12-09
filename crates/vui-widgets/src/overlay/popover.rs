@@ -1,6 +1,6 @@
 //! A card that floats next to the element that opened it.
 
-use vui_core::{Shadow, Spring, Tone};
+use vui_core::{Edge, Shadow, Spring, Tone};
 use vui_runtime::{Align, Builder, Div, Element, IntoChildren, IntoElement, Key, Parent, Radius, Styled, div, pct};
 
 use super::menu::menu;
@@ -133,8 +133,13 @@ impl<M: Clone + 'static> IntoElement<M> for Popover<M> {
                 Side::RightEnd => layer.left(pct(100.0)).bottom(0.0).margin_x(GAP),
             };
             let layer = if match_width { layer.width(pct(100.0)) } else { layer };
-            // Beside its anchor, it comes in from the anchor's side rather than from below.
-            let content = if matches!(side, Side::Right | Side::RightEnd) { content.appear_beside() } else { content };
+            // It comes out of its anchor: down from it when below, across from it when beside, and
+            // up towards it (the plain rise) when above.
+            let content = match side {
+                Side::Below | Side::BelowEnd => content.appear_from(Edge::Top),
+                Side::Right | Side::RightEnd => content.appear_beside(),
+                Side::Above | Side::AboveEnd => content,
+            };
             layer.child(content)
         });
         let holder = div().align_items(Align::Stretch).children((anchor, card));

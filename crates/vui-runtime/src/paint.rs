@@ -108,7 +108,12 @@ fn paint_node<'a, M: 'static>(node: &'a Node<M>, scene: &mut Scene, pe: &PaintEn
         later.glides.push((node, inherited));
         return;
     }
-    let transform = node.transform();
+    let mut transform = node.transform();
+    let press = node.anim.press.value().clamp(0.0, 1.0);
+    if node.decor.press_scale != 1.0 && press > 0.0 && !pe.env.prefs.reduce_motion {
+        let s = 1.0 + (node.decor.press_scale - 1.0) * press;
+        transform.scale = [transform.scale[0] * s, transform.scale[1] * s];
+    }
     // Sliding in or out across its side: bent by its motion, and nothing at all when all the way out.
     let sliding = node.elastic.zip(node.anim.slide.as_ref());
     if sliding.is_some_and(|(_, s)| s.value() >= 1.0) {

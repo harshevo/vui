@@ -77,7 +77,7 @@ impl App for Overlays {
                     ),
                 )
                 .side(Side::Below),
-                button("Ask").key("ask").on_click(Msg::Ask),
+                button("Ask").key("ask").on_click(Msg::Ask).tooltip("Asks before deleting"),
                 button("Save").key("save").on_click(Msg::Saved).tooltip("Saves the note"),
             )),
             select([(12, "Small".to_string()), (14, "Medium".to_string()), (18, "Large".to_string())], &self.size, self.size_open, Msg::SizeOpen, Msg::Size)
@@ -233,4 +233,19 @@ fn a_tooltip_shows_after_the_pointer_rests_and_hides_on_a_press() {
     let save = ui.center("save");
     ui.press(save);
     assert!(!shows(&mut ui, "Saves the note"));
+}
+
+#[test]
+fn the_next_tooltip_shows_at_once_after_one_was_showing() {
+    let mut ui = app();
+    ui.move_to_key("ask");
+    ui.advance(0.7);
+    assert!(shows(&mut ui, "Asks before deleting"));
+    ui.move_to_key("save");
+    assert!(shows(&mut ui, "Saves the note"), "warm: no second wait");
+    ui.move_to(pt(300.0, 390.0));
+    ui.advance(1.0);
+    ui.move_to_key("ask");
+    ui.advance(0.3);
+    assert!(!shows(&mut ui, "Asks before deleting"), "cooled down: waits again");
 }

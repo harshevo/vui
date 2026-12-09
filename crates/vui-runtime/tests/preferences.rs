@@ -69,3 +69,17 @@ fn a_theme_with_motion_still_jumps_as_reduced_motion_does_and_moves_again_after(
     t.advance(1.0 / 60.0);
     assert!(t.rect("box").w > 50.0, "springing back again");
 }
+
+#[test]
+fn reduced_motion_keeps_fades_but_not_movement() {
+    let mut t = ui(200.0, 100.0);
+    t.ui.set_preferences(reduced());
+    t.view(column().padding(10.0).child(div().key("card").height(40.0).bg(Tone::Accent).appear()));
+    t.advance(1.0 / 60.0);
+    assert_eq!(t.rect("card").y, 10.0, "in its place at once: no rise");
+    let a = quads(&t.scene())[0].fill.a;
+    assert!(a > 0.0 && a < 1.0, "but it still fades in: {a}");
+    t.settle();
+    assert_eq!(quads(&t.scene())[0].fill.a, 1.0);
+    assert!(!t.ui.needs_frame());
+}

@@ -36,7 +36,11 @@ pub enum ButtonSize {
     Large,
 }
 
-/// A button. Pressing it, or Space or Return while it has focus, sends the `on_click` message.
+/// How small a button gets while it is pressed.
+const PRESSED: f32 = 0.97;
+
+/// A button. Pressing it, or Space or Return while it has focus, sends the `on_click` message. It
+/// shrinks a little under the pointer while pressed (`press_scale`), so the press is felt at once.
 pub struct Button<M: 'static> {
     base: Base<M>,
     widget: ItemWidget<M>,
@@ -50,7 +54,7 @@ impl<M: 'static> Button<M> {
         let mut spec = Spec::new(label, Role::Button);
         spec.weight = 500;
         let button = Button { base: Base::new(), widget: ItemWidget::new(spec) };
-        button.rounded(Radius::Pill).variant(ButtonVariant::Secondary).size(ButtonSize::Medium).cursor(vui_core::CursorIcon::Pointer)
+        button.rounded(Radius::Pill).variant(ButtonVariant::Secondary).size(ButtonSize::Medium).cursor(vui_core::CursorIcon::Pointer).press_scale(PRESSED)
     }
 
     /// How much the button stands out.

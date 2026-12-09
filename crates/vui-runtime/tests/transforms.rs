@@ -122,3 +122,37 @@ mod keyframes {
         assert!((fill.a - 0.5).abs() < 0.05, "half way through a run: {}", fill.a);
     }
 }
+
+fn pressable() -> impl vui_runtime::IntoElement<Msg> {
+    column().padding(10.0).child(div().key("btn").height(40.0).bg(Tone::Side).press_scale(0.9).on_click(Msg::Click("btn")))
+}
+
+#[test]
+fn a_press_scale_shrinks_the_element_while_it_is_held_and_not_its_place() {
+    let mut t = ui(200.0, 200.0);
+    t.view(pressable());
+    let place = t.rect("btn");
+    assert!(layers(&t.scene()).is_empty(), "at rest, drawn in place");
+    t.press(place.center());
+    t.advance(0.02);
+    let a = layers(&t.scene()).first().map(|l| l.transform.a).expect("pressed: drawn in a layer");
+    assert!(a < 1.0 && a > 0.9, "on its way down: {a}");
+    t.settle();
+    let a = layers(&t.scene())[0].transform.a;
+    assert!((a - 0.9).abs() < 1e-3, "held at its pressed size: {a}");
+    assert_eq!(t.rect("btn"), place, "the layout does not move");
+    t.release(place.center());
+    t.settle();
+    assert!(layers(&t.scene()).is_empty(), "back to rest");
+}
+
+#[test]
+fn a_press_scale_is_off_under_reduce_motion() {
+    let mut t = ui(200.0, 200.0);
+    t.ui.set_preferences(vui_core::Preferences { reduce_motion: true, ..vui_core::Preferences::DEFAULT });
+    t.view(pressable());
+    let place = t.rect("btn");
+    t.press(place.center());
+    t.settle();
+    assert!(layers(&t.scene()).is_empty(), "no shrink, the press fill still shows it");
+}

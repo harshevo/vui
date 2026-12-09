@@ -3,7 +3,7 @@
 
 use std::rc::Rc;
 
-use vui_core::{Shadow, Spring, Tone};
+use vui_core::{Shadow, Tone};
 use vui_icons::{Icon, set};
 use vui_runtime::{Align, Builder, Div, Element, IntoElement, Overflow, Parent, Radius, Role, Styled, column, div, pct, small};
 
@@ -136,8 +136,7 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
         .trap_focus()
         .on_dismiss(on(PickerEvent::Open(false)))
         .on_key(steer(on.clone(), true, active, steering))
-        .transition(Spring::SNAPPY)
-        .appear()
+        // No entrance: it opens from the keyboard many times a day, and is there the moment ⌘K is.
         .children((
             div().padding(8.0).child(field.fill_width()),
             div().height(1.0).bg(Tone::Line),

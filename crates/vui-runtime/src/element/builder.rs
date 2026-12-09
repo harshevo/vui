@@ -48,6 +48,14 @@ pub trait Builder<M: 'static>: Styled {
         self
     }
 
+    /// Shrinks the element to `scale` (0.95 to 0.98 reads as a press) while it is pressed, easing in
+    /// and out with the press fade, about its centre, so it answers the hand before the click lands.
+    /// Drawn only: it does not move anything around it. Off under Reduce Motion.
+    fn press_scale(mut self, scale: f32) -> Self {
+        self.base_mut().decor.press_scale = scale;
+        self
+    }
+
     /// Faded over the fill while files are dragged over the element.
     fn drop_bg(mut self, fill: impl Into<Fill>) -> Self {
         self.base_mut().decor.drop_fill = fill.into();
@@ -257,10 +265,17 @@ pub trait Builder<M: 'static>: Styled {
 
     /// [`appear`](Builder::appear), moving in from a little to its left instead of rising from below,
     /// and leaving the same way: for a flyout that opens beside what opened it.
-    fn appear_beside(mut self) -> Self {
+    fn appear_beside(self) -> Self {
+        self.appear_from(vui_core::Edge::Left)
+    }
+
+    /// [`appear`](Builder::appear), coming in from a little way off on the `edge` side and leaving
+    /// the same way. Point it at what opened the element: a menu under its button comes down from
+    /// `Edge::Top`, so it grows out of the button instead of rising towards it.
+    fn appear_from(mut self, edge: vui_core::Edge) -> Self {
         let base = self.base_mut();
         base.appear = true;
-        base.appear_beside = true;
+        base.appear_from = edge;
         self
     }
 

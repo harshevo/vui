@@ -2,7 +2,7 @@
 //! carousels, driven the way a person would: clicks, typing and keys.
 
 use vui_core::{Color, NamedKey};
-use vui_runtime::testing::{TestUi, texts};
+use vui_runtime::testing::{TestUi, quads, texts};
 use vui_runtime::{App, Builder, Cx, IntoElement, Parent, Styled, column, div};
 use vui_widgets::{
     Date, DateEvent, DatePicker, Picker, PickerEvent, TagEvent, calendar, carousel, color_picker, combobox, command, command_palette,
@@ -143,6 +143,22 @@ fn the_command_palette_runs_what_was_typed() {
     t.type_text("dark").key(NamedKey::Enter);
     assert_eq!(t.app::<Form>().ran, Some(1));
     assert!(!t.app::<Form>().palette.open);
+}
+
+#[test]
+fn the_command_palette_is_there_the_moment_it_opens() {
+    let mut t = form("palette");
+    t.settle();
+    t.ui.send(Msg::Palette(PickerEvent::Open(true)));
+    let opened = t.scene();
+    t.settle();
+    let rest = t.scene();
+    let (first, settled) = (quads(&opened), quads(&rest));
+    assert!(first.len() + 1 >= settled.len(), "drawn whole on the first frame: {} of {} shapes", first.len(), settled.len());
+    // Only the search field's focus ring may still fade in; the palette neither moves nor fades.
+    for q in &first {
+        assert!(settled.iter().any(|s| s.rect == q.rect && s.fill.a == q.fill.a), "moved or faded on open: {q:?}");
+    }
 }
 
 #[test]

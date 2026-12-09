@@ -243,7 +243,11 @@ impl<M: 'static> Run<'_, M> {
         });
         let shown = self.core.tip.shown;
         if self.core.tip.hover(tipped, self.core.time) {
-            self.core.wake(tooltip::TIP_DELAY);
+            if self.core.tip.tick(self.core.time) {
+                self.core.paint_dirty = true;
+            } else {
+                self.core.wake(tooltip::TIP_DELAY);
+            }
         }
         if shown && !self.core.tip.shown {
             self.core.paint_dirty = true;

@@ -109,6 +109,8 @@ pub struct Decor {
     pub hover_fill: Fill,
     /// Faded in while it is pressed.
     pub press_fill: Fill,
+    /// Its size while pressed, eased with the press fade (1: unchanged).
+    pub press_scale: f32,
     /// Faded in while files are dragged over it.
     pub drop_fill: Fill,
     pub border: Option<(f32, Fill)>,
@@ -156,6 +158,7 @@ impl Default for Decor {
             fill: Fill::NONE,
             hover_fill: Fill::NONE,
             press_fill: Fill::NONE,
+            press_scale: 1.0,
             drop_fill: Fill::NONE,
             border: None,
             shadow: None,
@@ -255,8 +258,8 @@ pub struct Base<M> {
     pub(crate) source: Option<&'static std::panic::Location<'static>>,
     pub(crate) transition: Option<Spring>,
     pub(crate) appear: bool,
-    /// Its entrance (and exit) moves across from the left instead of up from below.
-    pub(crate) appear_beside: bool,
+    /// The side its entrance comes in from and its exit leaves by: below unless asked otherwise.
+    pub(crate) appear_from: vui_core::Edge,
     pub(crate) disappear: bool,
     /// Slides in across this side when it shows up and out across it when it leaves, bent by its motion.
     pub(crate) elastic: Option<vui_core::Edge>,
@@ -280,7 +283,7 @@ impl<M> Default for Base<M> {
             source: None,
             transition: None,
             appear: false,
-            appear_beside: false,
+            appear_from: vui_core::Edge::Bottom,
             disappear: false,
             elastic: None,
             ease_height: false,
@@ -370,7 +373,7 @@ impl<M: 'static> Element<M> {
             source: base.source,
             transition: base.transition,
             appear: base.appear,
-            appear_beside: base.appear_beside,
+            appear_from: base.appear_from,
             disappear: base.disappear,
             elastic: base.elastic,
             ease_height: base.ease_height,

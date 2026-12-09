@@ -9,6 +9,11 @@ the API.
 
 ### Added
 
+- Motion that answers the hand: `.press_scale(f)` shrinks an element a little while it is pressed,
+  eased with the press fade and drawn only (the layout does not move); every `button` now does it
+  at 0.97. `.appear_from(Edge)` brings an element in from any side; a popover below its anchor now
+  comes down out of it instead of rising towards it.
+
 - For a sidebar: `.tooltip_beside()` shows an element's tooltip to its right, centred on it (to its
   left where the window has no room), instead of under it; `Side::RightEnd` opens a popover beside
   its anchor with their bottom edges lined up, for a button at a sidebar's foot; and
@@ -113,6 +118,11 @@ the API.
   `drag_area`.
 
 ### Fixed
+
+- The command palette opens at once, without an entrance: it is opened from the keyboard many
+  times a day. Once a tooltip has shown, the next element's tooltip shows at once if the pointer
+  reaches it within 0.4 s, so a toolbar can be read along. Under Reduce Motion, fades (hover,
+  press, focus, opacity and colour) still run; only movement, size and scale jump to their end.
 
 - An elastic panel slides in only when the view adds it to a box already on screen. One built
   along with its box, in a window's first view or a new screen, is simply there, so a panel open

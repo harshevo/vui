@@ -12,6 +12,9 @@ use crate::widget::Env;
 
 /// How long the pointer rests before the tip shows.
 pub(crate) const TIP_DELAY: f32 = 0.6;
+/// After a tip was showing, the next element's tip shows at once if the pointer reaches it within
+/// this long: running the pointer along a toolbar reads each tip without waiting again.
+pub(crate) const TIP_WARM: f32 = 0.4;
 /// Space between the element and the bubble, and between the bubble and the window's edge.
 const GAP: f32 = 6.0;
 const EDGE: f32 = 8.0;
@@ -28,16 +31,20 @@ pub(crate) struct Tip {
     pub shown: bool,
     /// A press or a key put it away; it stays away until the pointer moves to something else.
     pub blocked: bool,
+    /// Until this time a new tip shows without the delay (`TIP_WARM` after a shown tip was left).
+    pub warm_until: f32,
 }
 
 impl Tip {
     /// The pointer is now over `node` (the innermost element with a tip, if any), at `time`.
-    /// Returns true if a new tip should be waited for.
+    /// Returns true if a new tip should be waited for (a warm one is ready at once: see `tick`).
     pub fn hover(&mut self, node: Option<NodeId>, time: f32) -> bool {
         if node == self.node {
             return false;
         }
-        *self = Tip { node, since: time, shown: false, blocked: false };
+        let warm_until = if self.shown { time + TIP_WARM } else { self.warm_until };
+        let since = if time < warm_until { time - TIP_DELAY } else { time };
+        *self = Tip { node, since, shown: false, blocked: false, warm_until };
         node.is_some()
     }
 
@@ -99,6 +106,21 @@ pub(crate) fn paint<M: 'static>(tip: &Tip, root: &Node<M>, env: &Env, window: Si
 mod tests {
     use super::*;
     use vui_core::size;
+
+    #[test]
+    fn a_tip_left_while_showing_makes_the_next_one_show_at_once() {
+        let (a, b, c) = (Some(NodeId(1)), Some(NodeId(2)), Some(NodeId(3)));
+        let mut tip = Tip::default();
+        tip.hover(a, 1.0);
+        assert!(!tip.tick(1.3), "a cold tip waits");
+        assert!(tip.tick(1.0 + TIP_DELAY));
+        tip.hover(None, 2.0);
+        tip.hover(b, 2.0 + TIP_WARM / 2.0);
+        assert!(tip.tick(2.0 + TIP_WARM / 2.0), "warm: shows at once");
+        tip.hover(None, 3.0);
+        tip.hover(c, 3.0 + TIP_WARM + 0.1);
+        assert!(!tip.tick(3.0 + TIP_WARM + 0.1), "cooled down: waits again");
+    }
 
     #[test]
     fn a_tip_beside_goes_right_centred_or_left_without_room() {
