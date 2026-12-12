@@ -466,7 +466,8 @@ pub trait Builder<M: 'static>: Styled {
     }
 
     /// Immediately reveals the element in enclosing scroll views when this flag becomes true.
-    /// Keyboard focus stays where it is.
+    /// A visible element stays in view when its scroll viewport shrinks. Scrolling away is
+    /// respected. Keyboard focus stays where it is.
     fn reveal_on_show(mut self, on: bool) -> Self {
         self.base_mut().input.reveal_on_show = on;
         self

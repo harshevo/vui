@@ -138,6 +138,8 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
     let card = column::<M>()
         .width(560.0)
         .max_width(pct(94.0))
+        .max_height(pct(100.0))
+        .min_height(0.0)
         .bg(Tone::Bg)
         .border(1.0, Tone::Line)
         .rounded(Radius::Panel)
@@ -150,9 +152,9 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
         .on_key(steer(on.clone(), true, active, steering))
         // No entrance: it opens from the keyboard many times a day, and is there the moment ⌘K is.
         .children((
-            div().padding(8.0).child(field.fill_width()),
-            div().height(1.0).bg(Tone::Line),
-            column().padding(8.0).max_height(360.0).overflow(Overflow::Scroll).show_scrollbar().role(Role::List).children(rows),
+            div().shrink(0.0).padding(8.0).child(field.fill_width()),
+            div().shrink(0.0).height(1.0).bg(Tone::Line),
+            column().padding(8.0).min_height(0.0).max_height(360.0).overflow(Overflow::Scroll).show_scrollbar().role(Role::List).children(rows),
         ));
     div()
         .key("vui-command-palette")
@@ -162,6 +164,7 @@ pub fn command_palette<M: Clone + 'static>(state: &Picker, commands: &[Command],
         .right(0.0)
         .bottom(0.0)
         .padding_top(88.0)
+        .padding_bottom(12.0)
         .padding_x(8.0)
         .bg(Tone::Scrim)
         .align_items(Align::Center)

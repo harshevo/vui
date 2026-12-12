@@ -249,6 +249,8 @@ pub(crate) struct Arrange<'a> {
     pub relayout: bool,
     /// Some glass in the tree moves like a liquid, so the pointer moving turns its light.
     pub liquid: bool,
+    /// Visible selections clipped by a smaller scroll viewport.
+    pub reveal: Vec<NodeId>,
     /// Where each name that glides is drawn now.
     pub drawn: HashMap<Key, Seen>,
 }
@@ -625,6 +627,7 @@ impl<M: 'static> Node<M> {
             vui_core::Edge::Left => (-rise, 0.0),
             vui_core::Edge::Right => (rise, 0.0),
         };
+        let before = self.rect;
         let at = pt(origin.x + self.layout.origin.x + dx, origin.y + self.layout.origin.y + dy);
         self.laid = Rect::from_origin_size(at, self.layout.size);
         self.rect = match &self.anim.glide {
@@ -644,6 +647,15 @@ impl<M: 'static> Node<M> {
             for name in &self.glide {
                 cx.drawn.insert(name.clone(), Seen { rect: self.rect, velocity });
             }
+        }
+        // Leave a deliberate scroll away from the selection alone.
+        if self.input.reveal_on_show
+            && let (Some(old), Some(new)) = (self.clip, clip)
+            && (new.w < old.w || new.h < old.h)
+            && holds(old, before)
+            && !holds(new, self.rect)
+        {
+            cx.reveal.push(self.id);
         }
         self.clip = clip;
         if self.eff.overflow == Overflow::Scroll {

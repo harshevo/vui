@@ -121,6 +121,9 @@ the API.
 
 - Glass in a separate layer keeps its tint and transparency on the CPU renderer, matching the GPU.
 
+- The command palette fits short windows and keeps the search field above the scrolling results.
+  A visible selection marked with `.reveal_on_show(true)` stays in view as its viewport shrinks.
+
 - The command palette opens at once, without an entrance: it is opened from the keyboard many
   times a day. Once a tooltip has shown, the next element's tooltip shows at once if the pointer
   reaches it within 0.4 s, so a toolbar can be read along. Under Reduce Motion, fades (hover,

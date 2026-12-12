@@ -298,7 +298,7 @@ impl App for Front {
     }
 
     fn view(&self) -> impl IntoElement<bool> {
-        vui_runtime::label("front")
+        label("front")
     }
 
     fn focused(&self, focused: bool) -> Option<bool> {
@@ -308,7 +308,7 @@ impl App for Front {
 
 #[test]
 fn the_app_hears_its_window_come_to_the_front_and_go_behind() {
-    let mut t = vui_runtime::testing::TestUi::with_app(200.0, 100.0, Front { front: Vec::new() });
+    let mut t = TestUi::with_app(200.0, 100.0, Front { front: Vec::new() });
     t.settle();
     t.window_focus(false);
     t.window_focus(true);

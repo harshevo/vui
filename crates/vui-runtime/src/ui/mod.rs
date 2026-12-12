@@ -502,11 +502,11 @@ impl<M: 'static> Ui<M> {
         // size that springs by itself.
         let check = laid_out && std::mem::take(&mut core.glide_check) && core.press.is_none() && core.seen_in == core.size && !core.env.prefs.reduce_motion;
         let pop = check && !core.seen.is_empty() && root.sees_any(&core.seen);
-        let mut cx = Arrange { env: &mut core.env, seen: check.then_some(&core.seen), pop, inside: false, began: false, relayout: false, liquid: false, drawn: HashMap::new() };
+        let mut cx = Arrange { env: &mut core.env, seen: check.then_some(&core.seen), pop, inside: false, began: false, relayout: false, liquid: false, reveal: Vec::new(), drawn: HashMap::new() };
         if root.arrange(Point::ZERO, Some(Rect::from_origin_size(Point::ZERO, core.size)), &mut cx) {
             core.animating = true;
         }
-        let Arrange { began, relayout, drawn, liquid, .. } = cx;
+        let Arrange { began, relayout, drawn, liquid, reveal, .. } = cx;
         core.liquid = liquid;
         core.animating |= began;
         core.layout_dirty |= relayout;
@@ -516,6 +516,9 @@ impl<M: 'static> Ui<M> {
         core.seen = drawn;
         core.seen_in = core.size;
         core.arrange_dirty = false;
+        if !reveal.is_empty() {
+            Run { root, core }.reveal_nodes(reveal);
+        }
         core.paint_dirty = true;
         core.places = true;
         core.aim = true;

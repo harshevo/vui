@@ -49,12 +49,7 @@ impl<M: 'static> Ui<M> {
                 if let Some(id) = target {
                     run.set_focus(Some(id), keyboard);
                 }
-                for id in reveal {
-                    if let Some(path) = path_of(run.root, id) {
-                        let rect = node_at(run.root, &path).rect;
-                        run.reveal_now(&path, rect);
-                    }
-                }
+                run.reveal_nodes(reveal);
             }
         }
     }

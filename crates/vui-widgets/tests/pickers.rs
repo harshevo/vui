@@ -165,6 +165,26 @@ fn the_command_palette_reveals_keyboard_selection_without_leaving_the_field() {
 }
 
 #[test]
+fn the_command_palette_keeps_the_last_result_inside_a_short_window() {
+    use vui_runtime::Role;
+
+    let mut t = form("palette-long");
+    t.ui.set_size(vui_core::size(380.0, 360.0));
+    t.ui.send(Msg::Palette(PickerEvent::Open(true)));
+    t.key(NamedKey::ArrowUp);
+    let dialog = t.ui.access_tree().with_role(Role::Dialog)[0].bounds;
+    let last = t.rect("vui-command-32");
+    let field = t.rect("vui-command-search");
+    assert!(dialog.bottom() <= 360.0, "{dialog:?}");
+    assert!(last.y >= field.bottom() && last.bottom() <= dialog.bottom(), "{last:?}");
+    t.ui.set_size(vui_core::size(360.0, 300.0));
+    let last = t.rect("vui-command-32");
+    assert!(last.bottom() <= 300.0, "after resizing: {last:?}");
+    t.click_key("vui-command-32");
+    assert_eq!(t.app::<Form>().ran, Some(32));
+}
+
+#[test]
 fn the_command_palette_is_there_the_moment_it_opens() {
     let mut t = form("palette");
     t.settle();

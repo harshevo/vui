@@ -45,7 +45,16 @@ impl<M: 'static> Run<'_, M> {
         self.reveal_scroll(path, target, false);
     }
 
-    pub(crate) fn reveal_now(&mut self, path: &[usize], target: Rect) {
+    pub(crate) fn reveal_nodes(&mut self, ids: Vec<NodeId>) {
+        for id in ids {
+            if let Some(path) = path_of(self.root, id) {
+                let rect = node_at(self.root, &path).rect;
+                self.reveal_now(&path, rect);
+            }
+        }
+    }
+
+    fn reveal_now(&mut self, path: &[usize], target: Rect) {
         self.reveal_scroll(path, target, true);
     }
 

@@ -346,3 +346,19 @@ fn growing_rows_fill_a_scroll_box_until_they_need_to_scroll() {
     t.wheel(pt(100.0, 50.0), 0.0, -5000.0).settle();
     assert_eq!(scroll_y(&mut t), 90.0, "30, a gap of 10 and 150 in a box of 100");
 }
+
+#[test]
+fn a_shrinking_strip_keeps_its_visible_selection_but_respects_scrolling_away() {
+    let mut t = ui(240.0, 50.0);
+    let tabs = (0..8u32).map(|i| div().key(i).width(60.0).shrink(0.0).reveal_on_show(i == 3)).collect::<Vec<_>>();
+    t.view(row().key("strip").overflow(Overflow::Scroll).children(tabs));
+    assert!(t.rect(3u32).right() <= 240.0);
+    t.ui.set_size(vui_core::size(120.0, 50.0));
+    let tab = t.rect(3u32);
+    assert!(tab.x >= 0.0 && tab.right() <= 120.0, "{tab:?}");
+
+    t.trackpad(pt(60.0, 25.0), 300.0, 0.0);
+    assert_eq!(t.inspect("strip").scroll.x, 0.0);
+    t.ui.set_size(vui_core::size(100.0, 50.0));
+    assert_eq!(t.inspect("strip").scroll.x, 0.0);
+}
