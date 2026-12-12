@@ -6,9 +6,10 @@ use vui_core::CustomCmd;
 use super::canvas::Canvas;
 use crate::glass::{self, Params};
 
-pub(crate) fn draw(canvas: &mut Canvas, cmd: &CustomCmd, scale: f32) {
-    let Some(pr) = Params::new(cmd, scale, (canvas.width, canvas.height), true) else { return };
-    let blurred = blur(canvas, &pr);
+pub(crate) fn draw(canvas: &mut Canvas, cmd: &CustomCmd, scale: f32, backdrop: bool) {
+    let Some(pr) = Params::new(cmd, scale, (canvas.width, canvas.height), backdrop) else { return };
+    // Layers are composited later. In a layer shade() draws the film without sampling.
+    let blurred = if backdrop { blur(canvas, &pr) } else { Vec::new() };
     let (dw, _) = pr.shrunk();
     let texel = |x: i32, y: i32| blurred[y as usize * dw as usize + x as usize];
     let span = super::canvas::Span::centres_in(pr.area[0], pr.area[1], pr.area[0] + pr.area[2], pr.area[1] + pr.area[3]).intersect(canvas.bounds());

@@ -120,6 +120,9 @@ fn glass_in_a_layer_is_a_film_of_its_tint_over_what_the_layer_lands_on() {
     let g = Glass { tint: Color::WHITE, opacity: 0.5, ..clear_glass(16.0) };
     let commands = vec![Command::Custom(glass::glass(rect(10.0, 10.0, 40.0, 40.0), 8.0, &g))];
     s.push(Command::Layer(Box::new(vui_core::LayerCmd { bounds: rect(0.0, 0.0, 60.0, 60.0), transform: vui_core::Affine::IDENTITY, opacity: 1.0, clip: None, elastic: None, fade: [0.0; 2], commands })));
-    let v = grey(&render(&s), 30, 30);
-    assert!(v > 240, "white glass over a white page stays white: {v}");
+    let cpu = render_cpu(&s, &Resources::bundled_only());
+    for image in [cpu, render(&s)] {
+        let v = grey(&image, 30, 30);
+        assert!(v > 240, "white glass over a white page stays white: {v}");
+    }
 }

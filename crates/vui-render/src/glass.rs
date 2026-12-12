@@ -101,7 +101,7 @@ impl Params {
 /// middle of a thin pill, a fixed rim on a large card.
 pub(crate) fn bevel(shape: vui_core::Rect, radius: f32) -> f32 {
     let half = shape.w.min(shape.h) * 0.5;
-    (half * 0.6).min(radius.max(half * 0.3)).min(BEVEL).max(1.0)
+    (half * 0.6).min(radius.max(half * 0.3)).clamp(1.0, BEVEL)
 }
 
 /// The widest bevel, in points.
@@ -177,9 +177,9 @@ pub(crate) fn shade(px: [f32; 2], pr: &Params, sample: impl Fn([f32; 2]) -> [f32
         // that what the layer is drawn over shows through, lit on the rim.
         let (rim, tilt) = light(depth, n, bend, pr);
         let mut c = [0.0f32; 4];
-        for i in 0..3 {
-            let film = (pr.tint[i] + tilt).clamp(0.0, 1.0) * ta;
-            c[i] = (film * (1.0 - rim) + rim) * cover;
+        for (channel, tint) in c[..3].iter_mut().zip(pr.tint) {
+            let film = (tint + tilt).clamp(0.0, 1.0) * ta;
+            *channel = (film * (1.0 - rim) + rim) * cover;
         }
         c[3] = (ta * (1.0 - rim) + rim) * cover;
         return Some(c);

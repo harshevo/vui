@@ -72,7 +72,7 @@ impl CpuRenderer {
                 Command::Mesh(m) => triangles::mesh(canvas, m, scale),
                 Command::Custom(c) if c.pass == vui_core::effects::PASS => shapes::effect(canvas, c, scale),
                 Command::Custom(c) if c.pass == vui_core::shading::PASS => self.shading.draw(canvas, c, scale, depth == 0),
-                Command::Custom(c) if c.pass == vui_core::glass::PASS => glass::draw(canvas, c, scale),
+                Command::Custom(c) if c.pass == vui_core::glass::PASS => glass::draw(canvas, c, scale, depth == 0),
                 Command::Custom(_) => {}
                 Command::Layer(l) => self.layer(canvas, l, scale, depth),
             }
