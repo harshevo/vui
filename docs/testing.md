@@ -141,8 +141,32 @@ a test can render a frame with the inspector on and save it.
 
 ### Copy visual feedback for a coding agent
 
-In a desktop debug build, press **Cmd–Option–F** on macOS or **Ctrl–Alt–F** on Windows and Linux.
-Click an outlined widget, write a note, and choose **Save note**. Use **Shift–Enter** for a new line.
+The feedback picker is off until a window turns it on. Do it in the window's options, for debug
+builds only:
+
+```rust,no_run
+use vui::prelude::*;
+
+struct Notes;
+
+impl App for Notes {
+    type Msg = ();
+    fn update(&mut self, (): (), _cx: &mut Cx<()>) {}
+    fn view(&self) -> impl IntoElement<()> {
+        label("Notes")
+    }
+}
+
+let options = WindowOptions::new("Notes").feedback(cfg!(debug_assertions));
+vui::run(options, |_resources| Notes).unwrap();
+```
+
+A UI you drive yourself takes `Ui::set_feedback(true)`. Set `VUI_FEEDBACK=1` to turn it on in every
+window without changing the app, or `VUI_FEEDBACK=0` to keep it off. Release builds leave the picker
+out whatever the setting says.
+
+In a desktop debug build with the picker on, press **Cmd–Option–F** on macOS or **Ctrl–Alt–F** on
+Windows and Linux. Click an outlined widget, write a note, and choose **Save note**. Use **Shift–Enter** for a new line.
 Pick more widgets or open **Review** to select, edit, or delete saved feedback.
 
 Use **Instructions** in Review to add directions that apply to the whole batch. **Copy all** or

@@ -12,6 +12,9 @@ use panel::Action;
 
 #[derive(Default)]
 pub(super) struct Feedback {
+    /// Whether the picker can open at all: off unless the app turns it on
+    /// ([`Ui::set_feedback`]) or `VUI_FEEDBACK=1` is set.
+    pub enabled: bool,
     pub active: bool,
     window: String,
     pointer: Option<Point>,
@@ -32,11 +35,27 @@ impl<M: 'static> Ui<M> {
         self.devtools.feedback.window = title.into();
     }
 
+    pub(super) fn feedback_enabled(&self) -> bool {
+        self.devtools.feedback.enabled
+    }
+
+    pub(super) fn enable_feedback(&mut self, on: bool) {
+        self.devtools.feedback.enabled = on;
+        if !on && self.devtools.feedback.active {
+            self.set_feedback_active(false);
+        }
+    }
+
     pub(super) fn toggle_feedback(&mut self) {
-        self.set_feedback_active(!self.devtools.feedback.active);
+        if self.devtools.feedback.enabled {
+            self.set_feedback_active(!self.devtools.feedback.active);
+        }
     }
 
     pub(super) fn feedback_event(&mut self, event: &Event) -> bool {
+        if !self.devtools.feedback.enabled {
+            return false;
+        }
         if let Event::Key(key) = event
             && key.key == InputKey::Character('f')
             && key.mods.cmd
@@ -314,6 +333,10 @@ impl<M: 'static> Ui<M> {
 }
 
 impl Feedback {
+    pub(super) fn new(enabled: bool) -> Feedback {
+        Feedback { enabled, ..Feedback::default() }
+    }
+
     fn picking(&self) -> bool {
         !self.review && self.draft.is_none()
     }

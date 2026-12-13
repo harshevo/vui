@@ -208,7 +208,7 @@ impl Application {
         window.setAcceptsMouseMovedEvents(true);
         window.center();
 
-        let proxy = self.attach(window, content, options.size, options.quit_on_close, false, app)?;
+        let proxy = self.attach(window, content, options.size, options.quit_on_close, false, options.feedback, app)?;
         let (window, view, _) = self.windows.last().expect("just attached");
         window.makeKeyAndOrderFront(None);
         window.makeFirstResponder(Some(&**view));
@@ -260,7 +260,7 @@ impl Application {
         panel.setBackgroundColor(Some(&NSColor::clearColor()));
 
         let content = NSRect::new(NSPoint::new(0.0, 0.0), frame.size);
-        let proxy = self.attach(panel.into_super(), content, options.size, false, true, app)?;
+        let proxy = self.attach(panel.into_super(), content, options.size, false, true, false, app)?;
         let (window, view, _) = self.windows.last().expect("just attached");
         if options.through_empty {
             self.monitors.extend(follow_pointer(window, view));
@@ -273,6 +273,7 @@ impl Application {
     }
 
     /// Puts a view running `app` in `window`, with a surface and a renderer.
+    #[allow(clippy::too_many_arguments)]
     fn attach<A: App>(
         &mut self,
         window: Retained<NSWindow>,
@@ -280,6 +281,7 @@ impl Application {
         size: Size,
         quit_on_close: bool,
         transparent: bool,
+        feedback: bool,
         app: A,
     ) -> Result<Proxy<A::Msg>, Error> {
         let mtm = self.mtm;
@@ -293,6 +295,7 @@ impl Application {
         ui.set_clipboard(Rc::new(Pasteboard));
         #[cfg(debug_assertions)]
         ui.set_feedback_window(window.title().to_string());
+        ui.set_feedback(feedback);
         ui.set_transparent(transparent);
         ui.set_system_mode(view.system_mode());
         ui.set_preferences(frames::system_preferences());

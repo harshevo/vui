@@ -9,6 +9,12 @@ the API.
 
 ### Added
 
+- The feedback picker (Cmd-Option-F: click a widget, write a note, copy the notes as a Markdown
+  prompt for a coding agent) is now switched per window: `WindowOptions::feedback(true)` or
+  `Ui::set_feedback(true)`. `VUI_FEEDBACK=1` turns it on in every window and `0` off, whatever the
+  app asks. It stays out of release builds. **Breaking:** it is off by default, so apps that used it
+  add `.feedback(cfg!(debug_assertions))` to their window options.
+
 - Motion that answers the hand: `.press_scale(f)` shrinks an element a little while it is pressed,
   eased with the press fade and drawn only (the layout does not move); every `button` now does it
   at 0.97. `.appear_from(Edge)` brings an element in from any side; a popover below its anchor now

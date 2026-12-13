@@ -13,11 +13,15 @@ pub struct WindowOptions {
     /// panel torn off into one), which then closes alone and tells its app (`App::closing`), and
     /// for apps that live on in the menu bar.
     pub quit_on_close: bool,
+    /// The developer feedback picker (Cmd-Option-F in a debug build): click a widget, write a note,
+    /// and copy the notes as a Markdown prompt for a coding agent. Off by default; release builds
+    /// leave it out. `VUI_FEEDBACK=1` or `0` overrides this.
+    pub feedback: bool,
 }
 
 impl WindowOptions {
     pub fn new(title: impl Into<String>) -> WindowOptions {
-        WindowOptions { title: title.into(), size: size(960.0, 640.0), min_size: size(640.0, 420.0), quit_on_close: true }
+        WindowOptions { title: title.into(), size: size(960.0, 640.0), min_size: size(640.0, 420.0), quit_on_close: true, feedback: false }
     }
 
     pub fn size(mut self, size: Size) -> WindowOptions {
@@ -32,6 +36,13 @@ impl WindowOptions {
 
     pub fn quit_on_close(mut self, quit: bool) -> WindowOptions {
         self.quit_on_close = quit;
+        self
+    }
+
+    /// See [`WindowOptions::feedback`]. `.feedback(cfg!(debug_assertions))` states the intent, though
+    /// release builds leave the picker out either way.
+    pub fn feedback(mut self, on: bool) -> WindowOptions {
+        self.feedback = on;
         self
     }
 }

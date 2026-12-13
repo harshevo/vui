@@ -3,6 +3,9 @@
 //!
 //! Cmd-Option-I switches the inspector and Cmd-Option-S the stats, in any vui window. Set
 //! `VUI_INSPECT=1` or `VUI_STATS=1` to start with them on.
+//!
+//! Debug builds also carry the feedback picker (Cmd-Option-F), for windows that turn it on with
+//! [`Ui::set_feedback`] (`WindowOptions::feedback`). `VUI_FEEDBACK=1` or `0` overrides the app.
 
 use std::time::Instant;
 
@@ -31,10 +34,20 @@ impl Default for DevTools {
             inspect: on("VUI_INSPECT"),
             stats: on("VUI_STATS"),
             #[cfg(debug_assertions)]
-            feedback: feedback::Feedback::default(),
+            feedback: feedback::Feedback::new(feedback_override().unwrap_or(false)),
             steps: Vec::new(),
             paint_ms: 0.0,
         }
+    }
+}
+
+/// `VUI_FEEDBACK=1` turns the feedback picker on in every window, and `0` off, whatever the app asks.
+#[cfg(debug_assertions)]
+fn feedback_override() -> Option<bool> {
+    match std::env::var("VUI_FEEDBACK").ok()?.as_str() {
+        "1" => Some(true),
+        "0" => Some(false),
+        _ => None,
     }
 }
 
@@ -55,6 +68,25 @@ impl DevTools {
 }
 
 impl<M: 'static> Ui<M> {
+    /// Lets this window open the feedback picker (Cmd-Option-F, or `Cx::toggle_feedback`): click a
+    /// widget, write a note, and copy the notes as a Markdown prompt for a coding agent. Off by
+    /// default. `VUI_FEEDBACK=1` or `0` overrides it. Release builds leave the picker out, and this
+    /// does nothing there. Turning it off closes the picker and lets Cmd-Option-F through to the app.
+    pub fn set_feedback(&mut self, on: bool) {
+        #[cfg(debug_assertions)]
+        self.enable_feedback(feedback_override().unwrap_or(on));
+        #[cfg(not(debug_assertions))]
+        let _ = on;
+    }
+
+    /// Whether this window can open the feedback picker: always false in a release build.
+    pub fn feedback(&self) -> bool {
+        #[cfg(debug_assertions)]
+        return self.feedback_enabled();
+        #[cfg(not(debug_assertions))]
+        false
+    }
+
     /// Shows or hides the inspector: the element under the pointer outlined, its padding shaded, and
     /// a card with its widget, key, size, padding and role.
     pub fn set_inspector(&mut self, on: bool) {

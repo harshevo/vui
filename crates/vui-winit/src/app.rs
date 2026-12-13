@@ -110,7 +110,7 @@ impl Application {
             .with_inner_size(LogicalSize::new(options.size.w as f64, options.size.h as f64))
             .with_min_inner_size(LogicalSize::new(options.min_size.w as f64, options.min_size.h as f64));
         let window = self.create(attributes)?;
-        self.attach(window, options.size, options.quit_on_close, false, app)
+        self.attach(window, options.size, options.quit_on_close, false, options.feedback, app)
     }
 
     /// Opens an overlay running `app`: a borderless, see-through window above the others that does
@@ -146,7 +146,7 @@ impl Application {
         }
         let _ = window.set_cursor_hittest(!options.click_through);
         window.set_visible(true);
-        self.attach(window, options.size, false, true, app)
+        self.attach(window, options.size, false, true, false, app)
     }
 
     fn create(&self, attributes: WindowAttributes) -> Result<winit::window::Window, Error> {
@@ -157,13 +157,14 @@ impl Application {
     }
 
     /// Puts a UI running `app` in `window`, with a surface and a renderer.
-    fn attach<A: App>(&mut self, window: winit::window::Window, size: Size, quit_on_close: bool, transparent: bool, app: A) -> Result<Proxy<A::Msg>, Error> {
+    fn attach<A: App>(&mut self, window: winit::window::Window, size: Size, quit_on_close: bool, transparent: bool, feedback: bool, app: A) -> Result<Proxy<A::Msg>, Error> {
         let window = Arc::new(window);
         let scale = window.scale_factor() as f32;
         let mut ui = Ui::with_app(self.res.clone(), size, scale, app);
         ui.set_clipboard(Rc::new(SystemClipboard::new()));
         #[cfg(debug_assertions)]
         ui.set_feedback_window(window.title());
+        ui.set_feedback(feedback);
         ui.set_transparent(transparent);
         ui.set_system_mode(mode(window.theme()));
 

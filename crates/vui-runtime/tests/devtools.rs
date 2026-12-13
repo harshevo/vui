@@ -67,6 +67,9 @@ fn a_window_menu_can_toggle_feedback() {
 
     let mut t = vui_runtime::testing::TestUi::with_app(500.0, 360.0, FeedbackMenu);
     t.choose("View", "UI Feedback");
+    assert!(!texts(&t.scene()).iter().any(|s| s == "Copy all"), "off until the window turns it on");
+    t.ui.set_feedback(true);
+    t.choose("View", "UI Feedback");
     assert!(texts(&t.scene()).iter().any(|s| s == "Copy all"));
     t.choose("View", "UI Feedback");
     assert!(!texts(&t.scene()).iter().any(|s| s == "Copy all"));
@@ -80,6 +83,8 @@ fn feedback_copies_notes_with_the_native_widget_path_and_source() {
     use vui_runtime::{Clipboard, IntoElement, MemoryClipboard};
 
     let mut t = ui(500.0, 360.0);
+
+    t.ui.set_feedback(true);
     let clipboard = Rc::new(MemoryClipboard::default());
     t.ui.set_clipboard(clipboard.clone());
     t.ui.set_feedback_window("Trading Desk");
@@ -135,6 +140,8 @@ fn feedback_does_not_activate_a_widget_or_contaminate_its_focused_input() {
     use vui_core::NamedKey;
 
     let mut t = ui(360.0, 240.0);
+
+    t.ui.set_feedback(true);
     t.view(column().child(div().key("control").width(180.0).height(40.0)
         .focusable(true).on_click(Msg::Click("control")).on_key(|_| Some(Msg::Key("control")))));
     assert!(t.ui.focus_key("control"));
@@ -169,6 +176,8 @@ fn review_edits_deletes_restores_and_copies_only_current_notes() {
     use vui_runtime::{Clipboard, MemoryClipboard};
 
     let mut t = ui(360.0, 340.0);
+
+    t.ui.set_feedback(true);
     let clipboard = Rc::new(MemoryClipboard::default());
     t.ui.set_clipboard(clipboard.clone());
     t.view(column().gap(12.0).child(label("Header").key("header")).child(label("Footer").key("footer")));
@@ -217,6 +226,8 @@ fn feedback_review_pages_reach_every_note_in_a_short_window() {
     use vui_core::NamedKey;
 
     let mut t = ui(320.0, 240.0);
+
+    t.ui.set_feedback(true);
     t.view(column().child(label("Header").key("header")));
     t.ui.handle(chord('f'));
     for note in ["First", "Second", "Third"] {
@@ -230,4 +241,24 @@ fn feedback_review_pages_reach_every_note_in_a_short_window() {
     assert!(texts(&t.scene()).contains(&"First".into()));
     click_caption(&mut t, "›");
     assert!(texts(&t.scene()).contains(&"Second".into()));
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn feedback_is_off_until_the_window_turns_it_on() {
+    let mut t = ui(360.0, 240.0);
+    t.view(view());
+    assert!(!t.ui.feedback());
+    t.ui.handle(chord('f'));
+    assert!(!texts(&t.scene()).iter().any(|s| s == "Copy all"), "the chord does nothing while off");
+
+    t.ui.set_feedback(true);
+    assert!(t.ui.feedback());
+    t.ui.handle(chord('f'));
+    assert!(texts(&t.scene()).iter().any(|s| s == "Copy all"));
+
+    t.ui.set_feedback(false);
+    assert!(!texts(&t.scene()).iter().any(|s| s == "Copy all"), "turning it off closes the picker");
+    t.ui.handle(chord('f'));
+    assert!(!texts(&t.scene()).iter().any(|s| s == "Copy all"));
 }

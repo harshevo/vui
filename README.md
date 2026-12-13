@@ -78,7 +78,8 @@ fn main() {
   Increase Contrast, all from plain messages that tests can play back.
 - **Idle is free.** Frames come only while something moves; a still window costs nothing.
 - **Easy to look inside.** Cmd-Option-I opens an inspector in any window, and Cmd-Option-S shows
-  frame stats. In debug builds, Cmd-Option-F lets you [copy visual feedback](docs/testing.md#copy-visual-feedback-for-a-coding-agent).
+  frame stats. In debug builds, windows opened with `WindowOptions::feedback(true)` (or `VUI_FEEDBACK=1`) take
+  Cmd-Option-F to [copy visual feedback](docs/testing.md#copy-visual-feedback-for-a-coding-agent) for a coding agent.
 - **Extensible.**
   - **Custom widgets.** Implement one trait.
   - **Custom shaders.** Plug into the renderer as passes.

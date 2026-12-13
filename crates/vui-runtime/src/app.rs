@@ -227,7 +227,8 @@ impl<M: 'static> Cx<M> {
         self.requests.push(Request::FullScreen(None));
     }
 
-    /// Toggles the developer feedback picker in this window.
+    /// Toggles the developer feedback picker in this window, if the window has it turned on
+    /// (`WindowOptions::feedback`, `Ui::set_feedback`).
     #[cfg(debug_assertions)]
     pub fn toggle_feedback(&mut self) {
         self.requests.push(Request::ToggleFeedback);
